@@ -1,17 +1,35 @@
 #!/usr/bin/env bash
-# Clone ou met à jour chaque repo listé dans repos.txt, dans ./services/
-set -euo pipefail
+# Clone ou met à jour chaque repo listé dans repos.txt, dans ./services/.
+# Un repo absent, inaccessible ou vide est ignoré avec un avertissement
+# (il ne bloque pas `./start-all.sh`). Un clone avec modifications locales n'est pas touché.
+set -uo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p services
+
 while read -r name url branch; do
   [[ -z "${name:-}" || "$name" == \#* ]] && continue
-  if [[ -d "services/$name/.git" ]]; then
+  dir="services/$name"
+
+  if [[ -d "$dir/.git" ]]; then
     echo "→ update $name ($branch)"
-    git -C "services/$name" fetch -q origin
-    git -C "services/$name" checkout -q "$branch"
-    git -C "services/$name" pull -q --ff-only origin "$branch"
+    if ! git -C "$dir" fetch -q origin 2>/dev/null; then
+      echo "⚠ $name : fetch impossible, copie locale conservée"; continue
+    fi
+    if [[ -n "$(git -C "$dir" status --porcelain)" ]]; then
+      echo "⚠ $name : modifications locales, pas de mise à jour"; continue
+    fi
+    git -C "$dir" checkout -q "$branch" 2>/dev/null \
+      && git -C "$dir" pull -q --ff-only origin "$branch" \
+      || echo "⚠ $name : mise à jour impossible (branche '$branch' ?)"
   else
+    if ! heads=$(git ls-remote --heads "$url" "$branch" 2>/dev/null); then
+      echo "⚠ $name : introuvable ou inaccessible ($url) — ignoré"; continue
+    fi
+    if [[ -z "$heads" ]]; then
+      echo "⚠ $name : branche '$branch' absente (repo vide ?) — ignoré"; continue
+    fi
     echo "→ clone $name ($branch)"
-    git clone -q -b "$branch" "$url" "services/$name"
+    git clone -q -b "$branch" "$url" "$dir" || echo "⚠ $name : clone échoué"
   fi
 done < repos.txt
+exit 0

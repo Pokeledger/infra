@@ -1,5 +1,6 @@
 # nom                       url                                                      branche
+# Un repo absent, vide ou sans Dockerfile est ignoré (avertissement), sauf core-api (obligatoire).
 pokeledger-core-api         git@bitbucket.org:cstjean/pokeledger-core-api.git        feature/docker
-# pokeledger-auth           git@bitbucket.org:cstjean/pokeledger-auth.git            main
-# pokeledger-catalog-sync   git@bitbucket.org:cstjean/pokeledger-catalog-sync.git    main
-# pokeledger-import-export  git@bitbucket.org:cstjean/pokeledger-import-export.git   main
+pokeledger-auth             git@bitbucket.org:cstjean/pokeledger-auth.git            develop
+pokeledger-catalog-sync     git@bitbucket.org:cstjean/pokeledger-catalog-sync.git    develop
+# (import/export = module de pokeledger-core-api, pas de repo séparé)
