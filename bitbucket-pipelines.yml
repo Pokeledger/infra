@@ -33,7 +33,7 @@ pipelines:
 
           - step:
               name: Claude review
-              image: node:22
+              image: node:24
               max-time: 15
               script:
                 - |
