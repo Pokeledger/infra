@@ -1,0 +1,5 @@
+# nom                       url                                                      branche
+pokeledger-core-api         git@bitbucket.org:cstjean/pokeledger-core-api.git        feature/docker
+# pokeledger-auth           git@bitbucket.org:cstjean/pokeledger-auth.git            main
+# pokeledger-catalog-sync   git@bitbucket.org:cstjean/pokeledger-catalog-sync.git    main
+# pokeledger-import-export  git@bitbucket.org:cstjean/pokeledger-import-export.git   main
