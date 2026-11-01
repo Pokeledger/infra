@@ -48,7 +48,7 @@
 
 1. L'app parle **seulement** à Auth et Core. Jamais à catalog-sync.
 2. Auth possède **seul** le schéma `auth`. Core ne le lit ni ne l'écrit.
-3. Core valide le **JWT en local** (secret partagé `JWT_SECRET`), sans appeler Auth. `userId` = claim `sub` (UUID). **Pas de FK SQL** vers `auth.users`.
+3. Core valide le **JWT en local** (secret partagé `JWT_SECRET`), sans appeler Auth (**risque accepté pour le MVP** : Core détient le secret de signature ; clés asymétriques à l'étude, point [A23](09-points-ouverts.md)). `userId` = claim `sub` (UUID). **Pas de FK SQL** vers `auth.users`.
 4. **Cardex : seul catalog-sync lui parle** (lots *et* vérifications unitaires). **Core ne fait jamais de requête à Cardex**, même pour une carte introuvable : il demande à catalog-sync via Redis (§5.4).
 5. **Redis** : files de jobs entre Core et catalog-sync (`sync`, `verify`) **+** mémoire courte des absences confirmées. Auth n'utilise pas Redis.
 6. **Import/export** = **module de Core** (requêtes synchrones). Pas de worker, pas de repo séparé.
