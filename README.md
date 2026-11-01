@@ -70,6 +70,7 @@ pokeledger-infra/
 ├── docker-compose.yml        ← stack complète
 ├── start-all.sh stop-all.sh status.sh logs.sh reset-all.sh   ← les commandes
 ├── .env.example              ← modèle de config (le vrai .env n'est PAS versionné)
+├── bitbucket-pipelines.yml   ← robots lancés sur chaque PR (vérifications + relecture IA)
 ├── repos.txt                 ← services à cloner (nom, url, branche)
 ├── scripts/                  ← sync-repos.sh, flush-repos.sh (appelés par start-all)
 ├── postgres/init/01-init.sh  ← rôles + schémas (exécuté UNE fois, 1re création du volume)
