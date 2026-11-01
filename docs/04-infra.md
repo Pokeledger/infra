@@ -1,0 +1,134 @@
+# 04 — Infra (ce repo)
+
+Document **vivant** : à mettre à jour dans le même commit que tout changement de
+compose, env, ports, scripts ou rôles.
+
+## Contenu du repo
+
+
+| Fichier                                                 | Rôle                                                                      |
+| ------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [docker-compose.yml](../docker-compose.yml)             | Définit postgres, redis, core-api, auth, catalog-sync                     |
+| [start-all.sh](../start-all.sh), [stop-all.sh](../stop-all.sh), [status.sh](../status.sh), [logs.sh](../logs.sh), [reset-all.sh](../reset-all.sh) | Les commandes (`start-all.sh --flush` supprime ensuite les clones inutiles) |
+| [.env.example](../.env.example)                         | Modèle de configuration (versionné, **sans secret réel**)                 |
+| `.env`                                                  | Config locale (**ignoré par git**)                                        |
+| [repos.txt](../repos.txt)                               | `nom url branche` des services à cloner                                   |
+| [scripts/sync-repos.sh](../scripts/sync-repos.sh)       | Clone ou met à jour chaque repo dans `services/` ; **ignore** (avertissement) un repo absent, inaccessible ou vide ; ne touche pas à un clone modifié |
+| [start-all.sh](../start-all.sh) | Active les profils compose des services dont le repo a un `Dockerfile`, puis `up --build -d` ; `--flush` appelle `flush-repos.sh` |
+| [scripts/flush-repos.sh](../scripts/flush-repos.sh) | Supprime les clones de `services/` **sans** modification ni commit non poussé |
+| [postgres/init/01-init.sh](../postgres/init/01-init.sh) | Crée rôles et schémas (1re création du volume uniquement)                 |
+| `services/`                                             | Repos clonés (**ignoré par git**)                                         |
+
+
+
+
+## Services, ports, profils
+
+
+| Service      | Image / build                        | Port hôte → conteneur           | Profil    | Dépend de                 | Healthcheck      |
+| ------------ | ------------------------------------ | ------------------------------- | --------- | ------------------------- | ---------------- |
+| postgres     | `postgres:17`                        | `${POSTGRES_PORT:-5432}` → 5432 | défaut    | –                         | `pg_isready`     |
+| redis        | `redis:7-alpine`                     | `${REDIS_PORT:-6379}` → 6379    | défaut    | –                         | `redis-cli ping` |
+| core-api     | `./services/pokeledger-core-api`     | `${CORE_PORT:-3000}` → 3000     | défaut    | postgres, redis (healthy) | ✅ `/health/live` |
+| auth         | `./services/pokeledger-auth`         | `${AUTH_PORT:-3001}` → 3000     | `auth`    | postgres                  | ❌ aucun          |
+| catalog-sync | `./services/pokeledger-catalog-sync` | **aucun**                       | `workers` | postgres, redis           | ❌ aucun          |
+
+
+Chaque service d'application reçoit seulement les variables dont il a besoin
+(`DATABASE_URL` avec **son** rôle, `REDIS_URL`, `JWT_SECRET` pour Auth/Core).
+Les services écoutent sur `PORT=3000` **dans** le conteneur ; seul le port hôte diffère.
+
+## Variables d'environnement (`.env`)
+
+
+| Variable                                                | Usage                                                                      | Remarque                                                                       |
+| ------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`     | Superuser/DB Postgres                                                      | Superuser jamais utilisé par les services                                      |
+| `AUTH_DB_PASSWORD`                                      | Mot de passe du rôle `auth_svc`                                            | **Sans apostrophe** (injecté dans du SQL)                                      |
+| `CORE_DB_PASSWORD`                                      | Rôle `core_svc`                                                            | idem                                                                           |
+| `CATALOG_SYNC_DB_PASSWORD`                              | Rôle `catalog_sync_svc`                                                    | idem                                                                           |
+| `CARDEX_BASE_URL`, `CARDEX_API_KEY`                     | API catalogue — **catalog-sync seulement** (Core ne parle jamais à Cardex) | Clé reçue par courriel via `POST /api/keys/register` ; **ne jamais committer** |
+| `JWT_SECRET`                                            | Signature (Auth) / vérification (Core)                                     | Long, aléatoire ; **pas** la valeur de l'exemple hors dev                      |
+| `POSTGRES_PORT`, `REDIS_PORT`, `CORE_PORT`, `AUTH_PORT` | Ports hôte                                                                 | Changer si conflit local                                                       |
+
+
+> Changer un `*_DB_PASSWORD` **après** le premier démarrage ne change **pas** le rôle
+> existant (le script d'init ne rejoue pas) : `./reset-all.sh` (efface les données) ou
+> `ALTER ROLE … PASSWORD …` manuel.
+
+À venir probablement (pas encore dans le compose) : configuration d'envoi de courriel
+(mot de passe oublié), durées de vie des tokens.
+À ajouter à `.env.example` **et** à ce tableau quand introduit.
+
+## Rôles et schémas Postgres
+
+Voir la matrice d'accès dans [03-architecture.md](03-architecture.md#base-de-données).
+Points d'attention opérationnels :
+
+- `REVOKE ALL ON SCHEMA public FROM PUBLIC` : aucun service n'écrit dans `public`.
+Prisma stocke sa table `_prisma_migrations` dans le schéma de sa connexion : **à valider**
+avec les équipes de service (schéma cible des migrations, `multiSchema`).
+- `core_svc` crée les tables de `catalog/collection/goals/history` ⇒ **ses migrations s'exécutent avec** `core_svc`.
+- Auth gère seul son schéma `auth` (migrations avec `auth_svc`).
+- Créer un nouveau schéma/rôle ⇒ modifier `01-init.sh`, la matrice d'accès, `.env.example`, le compose, et ce document.
+
+
+
+## Opérations courantes
+
+```bash
+./start-all.sh                       # démarre tout ce dont le repo a un Dockerfile (postgres, redis + services prêts)
+./start-all.sh --flush               # idem + supprime ensuite les clones propres de services/
+./status.sh                       # état de tous les services (tous profils)
+./logs.sh                     # suivre
+docker compose ps             # états + health
+docker compose exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+   # \dn+  schémas    \du  rôles    \dt collection.*  tables
+./reset-all.sh                    # ⚠ efface la base et rejoue l'init
+docker compose config -q      # valider le YAML
+```
+
+
+
+### Ajouter un service (checklist)
+
+1. Ajouter/décommenter la ligne dans `repos.txt` (nom, URL SSH Bitbucket, **branche**).
+2. Ajouter le bloc dans `docker-compose.yml` (profil si optionnel, **pas de** `ports:` **pour un worker**, `depends_on` avec `service_healthy`) **et** une ligne `add <profil> <repo>` dans `start-all.sh` pour l'activer automatiquement.
+3. Si besoin d'un rôle/schéma : `01-init.sh` + variable `*_DB_PASSWORD` dans `.env.example` et compose.
+4. Mettre à jour README (tableau des ports) + ce document + [AGENTS.md](../AGENTS.md) si une règle change.
+5. `./reset-all.sh && ./start-all.sh`, puis vérifier `ps`, `\dn+`, `\du`.
+
+
+
+### Dépannage
+
+
+| Symptôme                                         | Cause probable                                 | Action                                                           |
+| ------------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------- |
+| `./start-all.sh` échoue au clonage                      | Pas de clé SSH Bitbucket / branche inexistante | Vérifier `ssh -T git@bitbucket.org`, la branche dans `repos.txt` |
+| `build` : `services/…` introuvable               | `sync` non exécuté / clone échoué              | `./scripts/sync-repos.sh`                                                      |
+| Rôle ou schéma manquant / mot de passe refusé    | Volume créé avant la modif d'init              | `./reset-all.sh`                                                     |
+| `permission denied for schema/table` côté worker | Table non créée par `core_svc`                 | Rejouer les migrations avec `core_svc`                           |
+| Port déjà utilisé                                | Conflit local                                  | Changer `*_PORT` dans `.env`                                     |
+| Init SQL en erreur                               | Apostrophe dans un mot de passe                | Retirer l'apostrophe, `./reset-all.sh`                               |
+
+
+
+
+## État actuel et dette connue
+
+
+| #   | Constat                                                                                                                                       | Impact                            | Piste                                                                     |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------- |
+| 1   | **Validé le 2026-10-31** : `./start-all.sh` clone, construit et démarre Postgres, Redis et core-api ; schémas, rôles et isolation de `auth` vérifiés | –                                 | Auth et catalog-sync restent à tester (repos pas encore créés sur Bitbucket) |
+| 2   | `core-api` suit la branche `feature/docker`                                                                                                   | Fragile                           | Passer à `develop` une fois mergé                                         |
+| 3   | `.env` identique à `.env.example` (valeurs d'exemple)                                                                                         | Secrets faibles                   | Régénérer `JWT_SECRET` et mots de passe                                   |
+| 4   | Healthcheck seulement sur core-api (`/health/live`)                                                                                           | Auth et catalog-sync à ajouter    | Exposer `/health` dans chaque service                                     |
+| 5   | ~~Pas de cible pour les profils~~ **Réglé** : `./start-all.sh` active seul les profils des repos prêts                                                                                                          | –         | –                                                       |
+| 6   | Pas de seed/jeu de données de test (10 000 cartes, 2 comptes)                                                                                 | Perf/isolation non testables      | Script de seed                                                            |
+| 7   | Pas de CI sur ce repo                                                                                                                         | –                                 | Valider `docker compose config` en PR                                     |
+| 8   | Variables Cardex / courriel absentes                                                                                                          | Services futurs                   | Voir « À venir »                                                          |
+| 9   | `./reset-all.sh` ne redémarre pas la stack                                                                                                        | –                                 | Documenté ; enchaîner avec `./start-all.sh`                                      |
+| 10  | Redis sans mot de passe, ports Postgres/Redis exposés sur l'hôte                                                                              | Acceptable en dev local seulement | Ne pas déployer tel quel                                                  |
+
+

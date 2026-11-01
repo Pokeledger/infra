@@ -1,0 +1,57 @@
+# 09 — Points ouverts et incohérences
+
+Deux listes : **A** décisions à prendre, **B** contradictions entre documents sources.
+Quand un point est tranché : le retirer d'ici, l'écrire dans [02](02-regles-metier.md)
+(et [05](05-decisions-client.md) si c'est le client), le tout **dans le même changement**.
+
+> Décisions déjà prises le 2026-10-31 (Cardex, finitions, multi-repos, import/export dans Core,
+> modes de sync, rôle admin, vérification unitaire) : voir [03 §9](03-architecture.md#9-décisions-prises-2026-10-31).
+
+> Règle pour agents : sur un sujet listé ici, **ne choisis pas en silence**.
+> Propose une option, signale-la, demande confirmation.
+
+## A. Décisions à prendre
+
+| # | Point | Qui décide | Règles | Recommandation (non actée) |
+|---|---|---|---|---|
+| A1 | Complétion d'un set : **toutes les finitions** ou **une** par carte ? | Client | RM-GOL-11 | Une finition par carte (plus simple) + option « complet par finition » plus tard — à valider |
+| A2 | Visibilité des extensions : seulement après scan, ou tout le catalogue ? Délai pour un nouveau set ? | Client | RM-CAT-08/10 | Suivre la note client (découverte par scan) pour la vue collection ; catalogue global consultable |
+| A3 | Format d'échange + preuve de compatibilité avec une app externe | Équipe (RU15/16) | RM-IMX-02 | **Recherche faite le 2026-10-31** (sources ci-dessous) : aucun standard universel. Proposition : « PokeLedger CSV v1 » UTF-8 avec clés lisibles (set, numéro de collection, nom, finition, quantité) + `cardex_id`. À **prouver** en important/exportant un vrai fichier d'une app de référence |
+| A4 | Politique de **modifications simultanées** (multi-appareils) | Équipe/architecture | RM-ACC-13 | Incréments atomiques pour les quantités ; versionnage optimiste ailleurs |
+| A5 | **Suppression de compte** : oui/non, cascade, délai | Équipe | RM-ACC-11 | Hors MVP sauf exigence ; si oui : cascade sur `collection/goals/history` par `user_id` (pas de FK cross-schéma ⇒ job de nettoyage) |
+| A6 | Connexion par courriel, username ou les deux ; règles de normalisation | Équipe | RM-ACC-02/07 | Les deux acceptés ; courriel en minuscules ; username insensible à la casse |
+| A7 | Canal/fournisseur d'envoi du **mot de passe oublié**, durée de validité, sort des sessions | Équipe | RM-ACC-09/10 | Courriel transactionnel ; 15–60 min ; révoquer les refresh tokens |
+| A8 | Rate limiting du mot de passe oublié alors qu'**Auth n'utilise pas Redis** | Architecture | RM-ACC-09 | **Proposé** : garder Auth sans Redis. Limite par IP via `@nestjs/throttler` (mémoire, suffisant pour 1 instance et 100–200 comptes) + limite **par compte en base** (nb de secrets de récupération créés/heure, tentatives max par secret). Si Auth passe à plusieurs instances : stockage du throttler → Redis et amender la règle n°10 |
+| A9 | Consentement/visibilité sociale (amis) | Client (si retenu) | RM-SEC-05 | Demande d'ami acceptée + visibilité par défaut « privée » |
+| A10 | **Hébergement** du serveur et de la base (livrable) | Équipe | – | À confirmer rapidement ; impacte HTTPS, secrets, sauvegardes |
+| A11 | Quotas/conditions/licences de **Cardex** (données et images) | Backend (S. Bouchard) | RM-CAT-02 | Spec lue le 2026-10-31 : API communautaire gratuite, clé reçue par courriel, `GET /api/cards|sets|sets/{id}/cards` paginés ; **schéma des cartes, limites/quotas, en-tête de la clé : non documentés** → **prototype fait le 2026-10-31** ([03 §8](03-architecture.md)) ; reste : quotas (obtenir une clé gratuite) et valider les raretés « secrètes » sur plus de sets |
+| A12 | Le numéro Pokédex est-il **imprimé et lisible** sur les cartes ? | Frontend (A. De Guise) | RM-SCN-12 | Prototype OCR sur cartes réelles |
+| A13 | Outil de **CI** Bitbucket (Pipelines ?) | Équipe | EN05 | Bitbucket Pipelines (même plateforme) |
+| A14 | Migrations Prisma et **multi-schémas** (schéma de `_prisma_migrations`, `public` révoqué) | Backend | [04](04-infra.md) | Valider tôt avec un spike |
+| A15 | minSdk / targetSdk / compileSdk | Frontend | RM-NFR-05 | SDK stables récents ; pas de legacy |
+| A16 | Simultanéité de charge cible | Équipe | RM-NFR-02 | Définir un protocole (k utilisateurs concurrents) |
+| A17 | Validation formelle du compte rendu par M. Leduc | Équipe → Client | – | À obtenir et consigner |
+| A18 | **Finitions disponibles par carte** : Cardex ne les fournit pas de façon fiable | Équipe (+ client si besoin) | RM-INV-03 | Déduire des clés de prix ; sinon proposer les 3 finitions |
+| A19 | **Cartes secrètes** : pas de drapeau Cardex (classification par rareté) | Équipe / client | RM-CAT-05 | Liste de raretés configurable, validée sur plusieurs sets (SWSH, SV, anciens) |
+| A20 | **Coût de la synchronisation complète** (~21 280 détails) et quotas Cardex | Backend | RM-CAT-15 | Limiter le débit, point de reprise, clé gratuite ; mesurer la durée réelle |
+| A21 | Limitation de débit du mot de passe oublié | **Repo Auth** | RM-ACC-09 | (décision déléguée au repo Auth) |
+| A22 | Fournisseur d'envoi de courriels | Plus tard | RM-ACC-09 | – |
+
+## B. Contradictions entre sources
+
+| # | Brouillon d'architecture | Dossier de démarrage / Jira / client | Traitement retenu dans la doc |
+|---|---|---|---|
+| B1 | Catalogue = **TCGdex** ; ID carte = ID TCGdex (`swsh3-136`) | Catalogue = **Cardex** (TCGdex = alternative) | ✅ **TRANCHÉ 2026-10-31 : Cardex.** Ne pas figer d'ID au format TCGdex ; `provider_id` opaque |
+| B2 | Finitions `normal\|holo\|reverse\|promo` | Client : **normale, holo, reverse** seulement | ✅ **TRANCHÉ 2026-10-31 : suivre le client** — enum `normal/holo/reverse`, `promo` retiré |
+| B3 | Export **CSV `card_id,finish,quantity`** déjà fixé | Format **à rechercher**, compatibilité externe démontrée ; CSV = piste | Format ouvert (A3) |
+| B4 | **Monorepo** `apps/*` + `packages/shared` | **Multi-repos** Bitbucket assemblés ici | ✅ **TRANCHÉ 2026-10-31 : multi-repos** (comme ce repo) |
+| B5 | Schéma minimal (items, binders, goals…) | Règles métier plus riches (cartes locales, découverte, position, priorité, idempotence…) | Voir « Manques » dans [03](03-architecture.md) |
+| B6 | Auth sans Redis | Mot de passe oublié exige un rate limit | A8 |
+| B7 | `POST /match` décrit dans Core | Recherche < 5 s, candidats distincts (shiny, impressions), numéro Pokédex ≠ ID | Contrat de match défini par RM-SCN ; implémentation Core |
+| B8 | « Graphique d'évolution : **oui** si possible » (Q23) | Dossier : **facultatif** | Facultatif, selon capacité |
+| B9 | Q26 « seulement cartes et quantités » | Dossier : + **finitions** | Cartes + quantités + finitions |
+| B10 | Plan Jira dit 44/41/40/43 h, capacité 40 h | Dépassements de 4, 1, 3 h | À rééquilibrer ([06](06-backlog-et-livraison.md)) |
+| B11 | Repos `core-api` cloné depuis `feature/docker` | Workflow : `develop` / `main` | Basculer sur `develop` quand mergé |
+
+Légende : B1–B3 et B5 ont un impact direct sur le **modèle de données (T01)** —
+à trancher **avant** les migrations.
