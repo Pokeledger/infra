@@ -37,7 +37,6 @@ services:
       PORT: 3000
       DATABASE_URL: postgresql://core_svc:${CORE_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: ${JWT_SECRET}
     ports:
       - "${CORE_PORT:-3000}:3000"
     healthcheck:
@@ -60,7 +59,6 @@ services:
     environment:
       PORT: 3000
       DATABASE_URL: postgresql://auth_svc:${AUTH_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      JWT_SECRET: ${JWT_SECRET}
     ports:
       - "${AUTH_PORT:-3001}:3000"
     depends_on:

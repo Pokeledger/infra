@@ -29,7 +29,7 @@ Origine : Q# = réponse client ([05](05-decisions-client.md)) ; EF/EN = exigence
 | RM-ACC-12 | Un compte retrouve **la même collection** depuis plusieurs téléphones (lecture/rafraîchissement/reconnexion). **Pas de push temps réel.** | ✅ Q28 |
 | RM-ACC-13 | Mutations de quantité concurrentes : **aucun ajout perdu** (incréments atomiques). Politique de conflit pour les autres modifications : **documentée et testée** ; ne pas présenter un « dernier écrit gagne » silencieux comme règle client. | ❓ politique |
 | RM-ACC-14 | Toute route privée exige une session valide ; un utilisateur ne lit ni ne modifie **jamais** les données d'un autre (vérifié côté serveur). | ✅ |
-| RM-ACC-15 | Un compte a un **rôle** (`user` par défaut, `admin`) porté par le JWT (claim `role`). Les routes `/admin/*` (ex. synchronisation du catalogue) exigent `admin`. Un admin est promu **manuellement** (SQL), jamais par l'API publique. | ✅ 2026-10-31 |
+| RM-ACC-15 | Un compte a un **rôle** (`user` par défaut, `admin`) porté par sa session (`auth.sessions.role`). Les routes `/admin/*` (ex. synchronisation du catalogue) exigent `admin`. Un admin est promu **manuellement** (SQL), jamais par l'API publique. | ✅ 2026-10-31 |
 
 ## RM-CAT — Catalogue (EF02, EF03, Q1, Q8, Q10–Q12)
 

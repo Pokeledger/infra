@@ -36,7 +36,7 @@ Quand un point est tranché : le retirer d'ici, l'écrire dans [02](02-regles-me
 | A20 | **Coût de la synchronisation complète** (~21 280 détails) et quotas Cardex | Backend | RM-CAT-15 | Limiter le débit, point de reprise, clé gratuite ; mesurer la durée réelle |
 | A21 | Limitation de débit du mot de passe oublié | **Repo Auth** | RM-ACC-09 | (décision déléguée au repo Auth) |
 | A22 | Fournisseur d'envoi de courriels | Plus tard | RM-ACC-09 | – |
-| A23 | **JWT symétrique ou asymétrique ?** Avec `JWT_SECRET` partagé, un Core compromis peut forger des jetons `admin` (relevé par la revue de la PR Core #4) | Architectes (Auth + Core) | RM-ACC-14/15 | Asymétrique (RS256/EdDSA) : Auth signe avec la clé privée, Core vérifie avec la clé publique (pas de JWKS requis au MVP). Remplacerait `JWT_SECRET` par `JWT_PRIVATE_KEY` (Auth) et `JWT_PUBLIC_KEY` (Core). À défaut : **risque accepté pour le MVP** |
+| A23 | ✅ **Tranché** : sessions en base à la place du JWT ([03 §6](03-architecture.md)). Reste à fixer par Auth : durée de session, nettoyage des sessions expirées | Auth | RM-ACC-14/15 | – |
 
 ## B. Contradictions entre sources
 

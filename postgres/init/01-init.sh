@@ -19,6 +19,11 @@ CREATE SCHEMA history    AUTHORIZATION core_svc;
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 REVOKE ALL ON SCHEMA auth FROM PUBLIC;
 
+-- Core peut traverser le schéma auth, mais ne lit AUCUNE table par défaut.
+-- La table auth.sessions (lecture seule pour Core) est autorisée par la migration d'Auth :
+--   GRANT SELECT ON auth.sessions TO core_svc;
+GRANT USAGE ON SCHEMA auth TO core_svc;
+
 -- catalog-sync : lit/écrit catalog
 GRANT USAGE ON SCHEMA catalog TO catalog_sync_svc;
 ALTER DEFAULT PRIVILEGES FOR ROLE core_svc IN SCHEMA catalog

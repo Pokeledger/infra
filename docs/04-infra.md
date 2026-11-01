@@ -35,7 +35,7 @@ compose, env, ports, scripts ou rôles.
 
 
 Chaque service d'application reçoit seulement les variables dont il a besoin
-(`DATABASE_URL` avec **son** rôle, `REDIS_URL`, `JWT_SECRET` pour Auth/Core).
+(`DATABASE_URL` avec **son** rôle, `REDIS_URL`).
 Les services écoutent sur `PORT=3000` **dans** le conteneur ; seul le port hôte diffère.
 
 ## Variables d'environnement (`.env`)
@@ -48,7 +48,6 @@ Les services écoutent sur `PORT=3000` **dans** le conteneur ; seul le port hôt
 | `CORE_DB_PASSWORD`                                      | Rôle `core_svc`                                                            | idem                                                                           |
 | `CATALOG_SYNC_DB_PASSWORD`                              | Rôle `catalog_sync_svc`                                                    | idem                                                                           |
 | `CARDEX_BASE_URL`, `CARDEX_API_KEY`                     | API catalogue — **catalog-sync seulement** (Core ne parle jamais à Cardex) | Clé reçue par courriel via `POST /api/keys/register` ; **ne jamais committer** |
-| `JWT_SECRET`                                            | Signature (Auth) / vérification (Core)                                     | Long, aléatoire ; **pas** la valeur de l'exemple hors dev                      |
 | `POSTGRES_PORT`, `REDIS_PORT`, `CORE_PORT`, `AUTH_PORT` | Ports hôte                                                                 | Changer si conflit local                                                       |
 
 
@@ -69,7 +68,7 @@ Points d'attention opérationnels :
 Prisma stocke sa table `_prisma_migrations` dans le schéma de sa connexion : **à valider**
 avec les équipes de service (schéma cible des migrations, `multiSchema`).
 - `core_svc` crée les tables de `catalog/collection/goals/history` ⇒ **ses migrations s'exécutent avec** `core_svc`.
-- Auth gère seul son schéma `auth` (migrations avec `auth_svc`).
+- Auth gère seul son schéma `auth` (migrations avec `auth_svc`). Exception : `core_svc` a `USAGE` sur `auth` et `SELECT` sur `auth.sessions` seulement (ajouté par la migration d'Auth).
 - Créer un nouveau schéma/rôle ⇒ modifier `01-init.sh`, la matrice d'accès, `.env.example`, le compose, et ce document.
 
 
@@ -122,7 +121,7 @@ docker compose config -q      # valider le YAML
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------- |
 | 1   | **Validé le 2026-10-31** : `./start-all.sh` clone, construit et démarre Postgres, Redis et core-api ; schémas, rôles et isolation de `auth` vérifiés | –                                 | Auth et catalog-sync restent à tester (repos pas encore créés sur Bitbucket) |
 | 2   | `core-api` suit la branche `feature/docker`                                                                                                   | Fragile                           | Passer à `develop` une fois mergé                                         |
-| 3   | `.env` identique à `.env.example` (valeurs d'exemple)                                                                                         | Secrets faibles                   | Régénérer `JWT_SECRET` et mots de passe                                   |
+| 3   | `.env` identique à `.env.example` (valeurs d'exemple)                                                                                         | Secrets faibles                   | Régénérer mots de passe                                   |
 | 4   | Healthcheck seulement sur core-api (`/health/live`)                                                                                           | Auth et catalog-sync à ajouter    | Exposer `/health` dans chaque service                                     |
 | 5   | ~~Pas de cible pour les profils~~ **Réglé** : `./start-all.sh` active seul les profils des repos prêts                                                                                                          | –         | –                                                       |
 | 6   | Pas de seed/jeu de données de test (10 000 cartes, 2 comptes)                                                                                 | Perf/isolation non testables      | Script de seed                                                            |

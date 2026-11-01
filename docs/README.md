@@ -7,7 +7,7 @@ d'orchestration parce qu'il est le seul à voir **tous** les services.
 |---|---|---|---|
 | 01 | [Produit](01-produit.md) | Vision, périmètre, exigences EF/EN/FA, hors périmètre | Stable |
 | 02 | [Règles métier](02-regles-metier.md) | **Source de vérité** des comportements (IDs `RM-*`) | Stable, points ouverts signalés |
-| 03 | [Architecture](03-architecture.md) | Services, base, JWT, jobs, flux, contrats | **Brouillon** + écarts signalés |
+| 03 | [Architecture](03-architecture.md) | Services, base, sessions, jobs, flux, contrats | **Brouillon** + écarts signalés |
 | 04 | [Infra](04-infra.md) | Compose, env, rôles Postgres, opérations, dette | Vivant (suit le code) |
 | 05 | [Décisions client](05-decisions-client.md) | Q1–Q31 + compléments, avec récits liés | Figé (rencontre 30-10-2026) |
 | 06 | [Backlog et livraison](06-backlog-et-livraison.md) | Récits RU01–RU23, T01, sprints, Jira | Suit Jira |

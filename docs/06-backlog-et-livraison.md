@@ -61,7 +61,7 @@ facultatif.
 ## Chemin des dépendances
 
 ```
-T01 (modèle) + contrats ─► RU01/02 (comptes, JWT) ─► RU06 (inventaire) ─► RU07/08
+T01 (modèle) + contrats ─► RU01/02 (comptes, sessions) ─► RU06 (inventaire) ─► RU07/08
 Cardex + recherche (RU03/04) ─► RU05 (scan) ─► ajout confirmé (RU06)
 Inventaire ─► classeurs (RU09/10) ─► objectifs (RU11) ─► progression (RU12) ─► historique (RU13) ─► stats (RU14)
 Format d'échange ─► export (RU15) ─► import (RU16)

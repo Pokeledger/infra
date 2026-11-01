@@ -30,7 +30,7 @@
 | **Auth / Core / catalog-sync** | Service de comptes / API métier (inclut import/export) / worker de synchronisation du catalogue. | – |
 | **Vérification (verify)** | Demande de Core à catalog-sync (job `verify`), qui interroge Cardex, quand une carte/un set est absent de la base locale ; verdict `found` / `absent` / `unavailable`. | Synchronisation |
 | **Synchronisation (sync)** | Tirage en lots du catalogue Cardex par catalog-sync ; mode `full` ou `incremental`. | Vérification |
-| **`sub`** | Claim JWT = UUID de l'utilisateur ; sert de `user_id` partout. | Courriel |
+| **Session** | Ligne de `auth.sessions` (hash du token, `user_id`, `role`, expiration). Core la lit pour authentifier. | JWT (non utilisé) |
 | **Profil compose** | `auth`, `workers` : groupes de services optionnels. | – |
 | **Cardex / TCGdex** | Fournisseurs de catalogue (retenu / alternative). | – |
 | **Eeveelutions** | Les 9 thèmes visuels facultatifs (Évoli + 8 évolutions). | – |

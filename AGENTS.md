@@ -38,7 +38,7 @@ Ne fait pas : code NestJS / Android, migrations applicatives, logique métier.
 5. Respecter l'**ownership des schémas** : `auth` → `auth_svc` seul ; `catalog`, `collection`,
    `goals`, `history` → `core_svc` (propriétaire, donc **c'est lui qui lance les migrations**,
    sinon les `DEFAULT PRIVILEGES` pour les workers ne s'appliquent pas).
-6. **Pas de FK SQL cross-schéma vers `auth.users`** ; `user_id` = UUID du claim `sub`.
+6. **Pas de FK SQL cross-schéma vers `auth.users`** ; `user_id` = UUID de la session (`auth.sessions.user_id`). Core ne lit que `auth.sessions` (lecture seule).
 7. **catalog-sync jamais exposé** (pas de `ports:`). Import/export = module de Core, **pas** de service séparé.
    **Core ne parle jamais à Cardex** : tout (lots et vérifications) passe par catalog-sync (`RM-CAT-14`).
 8. **N'invente pas de règle métier.** Si le doc ne tranche pas : ajoute/lis l'entrée dans

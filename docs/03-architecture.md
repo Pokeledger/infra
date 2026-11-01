@@ -10,13 +10,13 @@
                     ┌──────────────┐
                     │ App Android  │
                     └───┬──────┬───┘
-            compte/JWT  │      │  Bearer JWT
+            compte/token │      │  Bearer token
                         ▼      ▼
               ┌────────────┐  ┌──────────────────────────────┐
               │   AUTH     │  │            CORE              │
               │ :3001      │  │ :3000                        │
               │ comptes,   │  │ catalog · collection · goals │
-              │ JWT, reset │  │ history · import/export      │
+              │ sessions   │  │ history · import/export      │
               └─────┬──────┘  │ routes /admin (rôle admin)   │
                     │         └───────┬─────────────┬────────┘
                     │                 │ jobs        │ lit / écrit
@@ -40,15 +40,15 @@
 
 | Service | Repo | Expose | Rôle |
 |---|---|---|---|
-| **Auth** | `pokeledger-auth` | HTTP :3001 | Comptes, login, refresh, mot de passe oublié, émet le JWT |
-| **Core** | `pokeledger-core-api` | HTTP :3000 | Tout le métier (voir §3), valide le JWT. **Ne parle jamais à Cardex.** |
+| **Auth** | `pokeledger-auth` | HTTP :3001 | Comptes, login, mot de passe oublié, crée et supprime les sessions (`auth.sessions`) |
+| **Core** | `pokeledger-core-api` | HTTP :3000 | Tout le métier (voir §3), vérifie le token dans `auth.sessions` (lecture seule). **Ne parle jamais à Cardex.** |
 | **catalog-sync** | `pokeledger-catalog-sync` | aucun | **Seul** à parler à Cardex : synchronisation en lots **et** vérifications unitaires |
 
 ## 2. Règles de l'architecture
 
 1. L'app parle **seulement** à Auth et Core. Jamais à catalog-sync.
-2. Auth possède **seul** le schéma `auth`. Core ne le lit ni ne l'écrit.
-3. Core valide le **JWT en local** (secret partagé `JWT_SECRET`), sans appeler Auth (**risque accepté pour le MVP** : Core détient le secret de signature ; clés asymétriques à l'étude, point [A23](09-points-ouverts.md)). `userId` = claim `sub` (UUID). **Pas de FK SQL** vers `auth.users`.
+2. Auth possède **seul** le schéma `auth`. Core n'a qu'**un seul droit** : `SELECT` sur `auth.sessions` (jamais `auth.users`, jamais d'écriture).
+3. Core vérifie le **token de session en base** (`auth.sessions`, lecture seule), sans appeler Auth ni lire `auth.users` (§6). `userId` = `user_id` de la session (UUID). **Pas de FK SQL** vers `auth.users`.
 4. **Cardex : seul catalog-sync lui parle** (lots *et* vérifications unitaires). **Core ne fait jamais de requête à Cardex**, même pour une carte introuvable : il demande à catalog-sync via Redis (§5.4).
 5. **Redis** : files de jobs entre Core et catalog-sync (`sync`, `verify`) **+** mémoire courte des absences confirmées. Auth n'utilise pas Redis.
 6. **Import/export** = **module de Core** (requêtes synchrones). Pas de worker, pas de repo séparé.
@@ -64,7 +64,7 @@
 | `goals` | Objectifs/wishlist, progression | RM-GOL |
 | `history` | Journal, statistiques | RM-HIS, RM-STA |
 | `import-export` | Aperçu/application d'import, export | RM-IMX |
-| `auth-guard` | Guard JWT commun + garde de rôle `admin` | RM-ACC-14/15 |
+| `auth-guard` | Guard de session (lit `auth.sessions`) + garde de rôle `admin` | RM-ACC-14/15 |
 
 ## 4. Base de données
 
@@ -72,7 +72,7 @@ Une base `pokeledger`, **un schéma par domaine**, **un rôle par service**
 ([`postgres/init/01-init.sh`](../postgres/init/01-init.sh)).
 
 ```
-auth        ← Auth seul          : users (+ role), refresh tokens, secrets de récupération
+auth        ← Auth seul          : users (+ role), sessions, secrets de récupération
 catalog     ← Core + catalog-sync: sets, cards, sync_runs, (extensions découvertes par compte)
 collection  ← Core               : items, binders, binder_cards
 goals       ← Core               : goals, goal_targets
@@ -111,7 +111,8 @@ history     ← Core               : events, import_batches
 
 ### 5.1 Connexion
 ```
-App ──login──► Auth ──JWT (sub, role)──► App ──Bearer JWT──► Core (vérifie la signature)
+App ──login──► Auth ──crée une ligne dans auth.sessions──► token opaque ──► App
+App ──Bearer token──► Core ──SELECT auth.sessions (hash du token)──► user_id + role
 ```
 
 ### 5.2 Synchronisation du catalogue
@@ -127,7 +128,7 @@ Admin ──GET /admin/catalog/sync/:id──► Core ──lit──► catalog
 - **Mode `incremental`** (défaut ensuite) : seulement les sets **nouveaux** ou dont le **total de cartes a changé**.
 - Pour chaque carte : la liste donne l'essentiel, mais **numéro Pokédex et `evolvesFrom` ne sont que dans le détail** (`/api/cards/{id}`) → un appel de plus par carte. Une synchronisation complète ≈ **21 280 cartes** (≈ 86 pages de 250 + ≈ 21 280 détails) : **limiter le débit et pouvoir reprendre** (point de reprise dans `sync_runs`).
 - Upsert par identifiant Cardex (idempotent) ; **aucune suppression** ; une extension en erreur n'arrête pas les autres.
-- Route `/admin/*` : JWT valide **et** `role = admin`.
+- Route `/admin/*` : session valide **et** `role = admin`.
 
 ### 5.3 Scan puis ajout
 ```
@@ -171,15 +172,25 @@ App ─► Auth /reset (secret + nouveau mot de passe) ─► ancien mot de pass
 ```
 Limitation de débit : à définir par le repo Auth (proposition : par IP en mémoire + par compte en base).
 
-## 6. Contrat JWT
+## 6. Contrat de session (remplace le JWT)
 
-| Claim | Contenu |
+Le token est une **chaîne aléatoire sans contenu** (≥ 32 octets). Auth le crée au login.
+En base, on ne stocke que son **hash** (SHA-256), jamais le token lui-même.
+
+Table `auth.sessions` (propriété d'Auth) :
+
+| Colonne | Contenu |
 |---|---|
-| `sub` | UUID de l'utilisateur (= `user_id` partout) |
-| `role` | `user` \| `admin` |
-| `exp` | expiration courte (access) ; refresh token long, géré par Auth |
+| `token_hash` | SHA-256 du token (clé unique) |
+| `user_id` | UUID de l'utilisateur (= `user_id` partout) |
+| `role` | `user` \| `admin` (copie de `auth.users.role`) |
+| `expires_at` | expiration (durée choisie et documentée par Auth) |
 
-Signature : secret partagé `JWT_SECRET`. JWKS / rotation avancée : hors MVP.
+- **Core** : `SELECT user_id, role FROM auth.sessions WHERE token_hash = $1 AND expires_at > now()`. Rien trouvé ⇒ 401.
+- **Core n'écrit jamais** dans `auth.*` et ne lit **que** `auth.sessions`.
+- **Droit SQL** : `01-init.sh` donne `USAGE` sur le schéma `auth` à `core_svc` ; la migration d'Auth doit ajouter `GRANT SELECT ON auth.sessions TO core_svc;` (le script d'init ne peut pas, la table n'existe pas encore).
+- **Logout / suppression de compte / mot de passe réinitialisé** : Auth supprime la ou les lignes ⇒ accès coupé immédiatement.
+- **Changement de rôle** (promotion admin manuelle) : supprimer aussi les sessions de l'utilisateur, car `role` est copié.
 
 ## 7. Contrats d'API
 
@@ -227,7 +238,8 @@ chaque repo. Responsables : Logan Archambault Vallée et Galilée Wandji.
 | Import/export = module de Core | Worker `import-export` supprimé |
 | **Core ne parle jamais à Cardex** ; catalog-sync fait lots *et* vérifications | §5.2, §5.4 |
 | Sync : `full` au début, puis `incremental` ; admin manuel via Core | §5.2 |
-| Admin = **rôle dans le JWT** | `auth.users.role`, claim `role` |
+| Authentification = **session en base** (pas de JWT) | §6 ; remplace le JWT du brouillon |
+| Admin = **rôle de la session** | `auth.users.role` copié dans `auth.sessions.role` |
 | Carte locale seulement après verdict `absent` ; absences mémorisées ≈ 24 h | RM-CAT-12/14 |
 | Limitation de débit du mot de passe oublié : décidée par le repo Auth | – |
 | Courriel (fournisseur d'envoi) et hébergement : plus tard / non confirmé | [09](09-points-ouverts.md) |

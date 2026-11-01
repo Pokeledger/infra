@@ -24,7 +24,7 @@ Bitbucket `cstjean` (pour cloner les services).
 ```
 
 Le fichier `.env` est créé automatiquement depuis `.env.example` au premier démarrage :
-**changer `JWT_SECRET` et tous les mots de passe**.
+**changer tous les mots de passe**.
 
 | Service | Port hôte | Profil compose | Repo (dans `services/`) |
 |---|---|---|---|
@@ -80,7 +80,7 @@ pokeledger-infra/
 
 1. L'app Android parle à **Auth** (compte, tokens) et à **Core** (métier) ; jamais aux workers.
 2. 1 PostgreSQL, un **schéma par domaine**, un **rôle par service** ; seul Auth touche `auth.*`.
-3. Core valide le JWT **localement** (secret partagé) ; `userId` = claim `sub`.
+3. Auth crée des **sessions** (`auth.sessions`) ; Core vérifie le token en **lecture seule** dans cette table ; `userId` = `user_id` de la session.
 4. 1 Redis : file de synchronisation du catalogue (Core → catalog-sync) et mémoire courte des absences Cardex confirmées.
    **Seul catalog-sync parle à Cardex** (lots et vérifications unitaires) ; Core ne l'appelle jamais.
 5. Les données privées sont **isolées par compte**, vérifié côté serveur.
