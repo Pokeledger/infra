@@ -24,6 +24,8 @@ pipelines:
               services:
                 - docker
               script:
+                # Les secrets ne servent pas ici : on les retire avant de toucher aux fichiers de la PR.
+                - unset BITBUCKET_REVIEW_TOKEN CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY
                 - apk add --no-cache bash git
                 # 1. Le vrai .env (avec les mots de passe) ne doit jamais être dans git.
                 - test -z "$(git ls-files .env)" || { echo "ERREUR : .env est versionné"; exit 1; }
