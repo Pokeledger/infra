@@ -11,7 +11,6 @@ pipelines:
           script:
             - |
               set -eo pipefail
-              if [ "$BITBUCKET_BRANCH" = "develop" ] && [ "$BITBUCKET_PR_DESTINATION_BRANCH" = "main" ]; then echo "PR develop vers main : review ignorée."; exit 0; fi
               apt-get update && apt-get install -y jq
               npm install -g @anthropic-ai/claude-code@2.1.280
               API="https://api.bitbucket.org/2.0/repositories/$BITBUCKET_REPO_FULL_NAME/pullrequests/$BITBUCKET_PR_ID"
