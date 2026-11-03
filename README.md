@@ -1,0 +1,88 @@
+# pokeledger-infra
+
+Repo d'**orchestration** de PokeLedger : il démarre toute la stack backend
+(Postgres, Redis, Core API, Auth, catalog-sync) avec un seul `./start-all.sh`.
+Il ne contient **aucun code métier** : le code vit dans les repos de service
+listés dans [repos.txt](repos.txt), clonés dans `./services/`.
+
+> PokeLedger = application Android (Kotlin / Compose) pour inventorier sa
+> collection de cartes Pokémon (scan OCR), l'organiser en classeurs virtuels et
+> suivre ses objectifs. Projet de session 5 (420-5B6-ST, Équipe 1), client : M. Leduc.
+
+## Démarrage rapide
+
+Prérequis : Docker + Docker Compose v2, `git`, accès SSH au workspace
+Bitbucket `cstjean` (pour cloner les services).
+
+```bash
+./start-all.sh            # clone/maj des repos + démarre tous les services prêts
+./start-all.sh --flush    # idem, puis supprime les clones inutiles (images déjà construites)
+./status.sh               # état des services
+./logs.sh [service]       # suivre les logs
+./stop-all.sh             # arrêter (garde la base)
+./reset-all.sh            # arrêter ET effacer la base (demande confirmation)
+```
+
+Le fichier `.env` est créé automatiquement depuis `.env.example` au premier démarrage :
+**changer tous les mots de passe**.
+
+| Service | Port hôte | Profil compose | Repo (dans `services/`) |
+|---|---|---|---|
+| core-api | 3000 | _(défaut)_ | `pokeledger-core-api` |
+| auth | 3001 | `auth` | `pokeledger-auth` |
+| catalog-sync | aucun | `workers` | `pokeledger-catalog-sync` |
+| postgres | 5432 | _(défaut)_ | image `postgres:17` |
+| redis | 6379 | _(défaut)_ | image `redis:7-alpine` |
+
+`./start-all.sh` démarre automatiquement **tous les services dont le repo est prêt** (présence d'un
+`Dockerfile`). Un repo absent, vide ou sans Dockerfile est **ignoré avec un avertissement** :
+Auth et catalog-sync s'ajoutent donc tout seuls dès que leur repo est livré.
+`--flush` supprime ensuite les clones de `services/` sans modification ni commit non poussé
+(le code n'est plus nécessaire pour faire tourner les images ; `./start-all.sh` les reclone au besoin).
+
+catalog-sync n'est **jamais** exposé en HTTP. L'import/export est un module de Core (pas de service séparé).
+
+## Documentation
+
+Tout est dans [docs/](docs/README.md). Points d'entrée :
+
+| Je veux… | Lire |
+|---|---|
+| Comprendre le produit | [docs/01-produit.md](docs/01-produit.md) |
+| Connaître les **règles métier** (source de vérité) | [docs/02-regles-metier.md](docs/02-regles-metier.md) |
+| Comprendre l'architecture et les contrats | [docs/03-architecture.md](docs/03-architecture.md) |
+| Opérer / modifier cette infra | [docs/04-infra.md](docs/04-infra.md) |
+| Voir ce que le client a répondu (Q1–Q31) | [docs/05-decisions-client.md](docs/05-decisions-client.md) |
+| Backlog, sprints, Jira | [docs/06-backlog-et-livraison.md](docs/06-backlog-et-livraison.md) |
+| Standards, Git flow, définition de terminé | [docs/07-standards.md](docs/07-standards.md) |
+| Un terme (finition, double, set secret…) | [docs/08-glossaire.md](docs/08-glossaire.md) |
+| Points ouverts et incohérences entre documents | [docs/09-points-ouverts.md](docs/09-points-ouverts.md) |
+
+**Agents IA** (Claude Code, Cursor, Copilot…) : lire d'abord [AGENTS.md](AGENTS.md).
+
+## Structure du repo
+
+```
+pokeledger-infra/
+├── README.md                 ← vous êtes ici
+├── AGENTS.md / CLAUDE.md     ← consignes pour agents IA
+├── docs/                     ← documentation (voir docs/README.md)
+├── docker-compose.yml        ← stack complète
+├── start-all.sh stop-all.sh status.sh logs.sh reset-all.sh   ← les commandes
+├── .env.example              ← modèle de config (le vrai .env n'est PAS versionné)
+├── bitbucket-pipelines.yml   ← robots lancés sur chaque PR (vérifications + relecture IA)
+├── repos.txt                 ← services à cloner (nom, url, branche)
+├── scripts/                  ← sync-repos.sh, flush-repos.sh (appelés par start-all)
+├── postgres/init/01-init.sh  ← rôles + schémas (exécuté UNE fois, 1re création du volume)
+└── services/                 ← (ignoré par git) repos clonés
+```
+
+## Principes d'architecture en 6 lignes
+
+1. L'app Android parle à **Auth** (compte, tokens) et à **Core** (métier) ; jamais aux workers.
+2. 1 PostgreSQL, un **schéma par domaine**, un **rôle par service** ; seul Auth touche `auth.*`.
+3. Auth crée des **sessions** (`auth.sessions`) ; Core vérifie le token en **lecture seule** dans cette table ; `userId` = `user_id` de la session.
+4. 1 Redis : file de synchronisation du catalogue (Core → catalog-sync) et mémoire courte des absences Cardex confirmées.
+   **Seul catalog-sync parle à Cardex** (lots et vérifications unitaires) ; Core ne l'appelle jamais.
+5. Les données privées sont **isolées par compte**, vérifié côté serveur.
+6. Rien n'est inventé : donnée absente = signalée, pas devinée.

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Usage : ./start-all.sh [--flush]
+#   (sans option)  démarre tous les services dont le repo est prêt (Dockerfile présent)
+#   --flush        après le build, supprime les clones de services/ devenus inutiles
+set -euo pipefail
+cd "$(dirname "$0")"
+
+flush=0
+for arg in "$@"; do
+  case "$arg" in
+    --flush) flush=1 ;;
+    -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
+    *) echo "Option inconnue : $arg (voir --help)" >&2; exit 2 ;;
+  esac
+done
+
+if [[ ! -f .env ]]; then
+  cp .env.example .env
+  echo "→ .env créé depuis .env.example (pensez à changer les secrets)"
+fi
+
+./scripts/sync-repos.sh
+
+if [[ ! -f services/pokeledger-core-api/Dockerfile ]]; then
+  echo "✗ pokeledger-core-api absent ou sans Dockerfile : démarrage impossible." >&2
+  exit 1
+fi
+
+profiles=()
+add() { # add <profil-compose> <repo>
+  if [[ -f "services/$2/Dockerfile" ]]; then
+    profiles+=(--profile "$1"); echo "✓ $2 prêt (profil $1)"
+  else
+    echo "– $2 ignoré (repo absent, vide ou sans Dockerfile)"
+  fi
+}
+add auth pokeledger-auth
+add workers pokeledger-catalog-sync
+
+# ${profiles[@]+...} : tableau vide sans erreur (bash 3.2 de macOS)
+docker compose ${profiles[@]+"${profiles[@]}"} up --build -d
+
+if [[ "$flush" == "1" ]]; then
+  ./scripts/flush-repos.sh
+fi

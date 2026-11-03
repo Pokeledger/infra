@@ -1,0 +1,80 @@
+name: pokeledger
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      CORE_DB_PASSWORD: ${CORE_DB_PASSWORD}
+      CATALOG_SYNC_DB_PASSWORD: ${CATALOG_SYNC_DB_PASSWORD}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  core-api:
+    build: ./services/pokeledger-core-api
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://core_svc:${CORE_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "${CORE_PORT:-3000}:3000"
+    healthcheck:
+      # L'image node:slim n'a pas curl : on utilise le fetch de Node.
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  # --- À activer quand les repos existent (voir repos.txt) ---
+  # Lancer avec : docker compose --profile auth --profile workers up --build
+
+  auth:
+    profiles: [auth]
+    build: ./services/pokeledger-auth
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://auth_svc:${AUTH_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    ports:
+      - "${AUTH_PORT:-3001}:3000"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  catalog-sync:
+    profiles: [workers]
+    build: ./services/pokeledger-catalog-sync
+    environment:
+      DATABASE_URL: postgresql://catalog_sync_svc:${CATALOG_SYNC_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_URL: redis://redis:6379
+      CARDEX_BASE_URL: ${CARDEX_BASE_URL:-https://cardex-api.dev}
+      CARDEX_API_KEY: ${CARDEX_API_KEY:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+volumes:
+  pgdata:
