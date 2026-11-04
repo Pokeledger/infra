@@ -17,6 +17,7 @@ Bitbucket `cstjean` (pour cloner les services).
 ```bash
 ./start-all.sh            # clone/maj des repos + démarre tous les services prêts
 ./start-all.sh --flush    # idem, puis supprime les clones inutiles (images déjà construites)
+./start-all.sh --no-front # idem, mais sans cloner ni démarrer le frontend
 ./status.sh               # état des services
 ./logs.sh [service]       # suivre les logs
 ./stop-all.sh             # arrêter (garde la base)
@@ -39,6 +40,11 @@ Le fichier `.env` est créé automatiquement depuis `.env.example` au premier d�
 Auth et catalog-sync s'ajoutent donc tout seuls dès que leur repo est livré.
 `--flush` supprime ensuite les clones de `services/` sans modification ni commit non poussé
 (le code n'est plus nécessaire pour faire tourner les images ; `./start-all.sh` les reclone au besoin).
+
+`pokeledger-frontend` (app Android) est listé dans `repos.txt` pour être cloné avec les autres, mais ce n'est **pas** un service Docker :
+il n'a pas de `Dockerfile` ni de bloc dans `docker-compose.yml`. `./start-all.sh` le clone mais ne le démarre pas
+(message « app Android, non démarrée par Docker » à chaque lancement). C'est normal, il n'y a rien à corriger.
+`./start-all.sh --no-front` saute complètement le frontend (ni clone, ni démarrage).
 
 catalog-sync n'est **jamais** exposé en HTTP. L'import/export est un module de Core (pas de service séparé).
 
