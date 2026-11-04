@@ -53,6 +53,7 @@ Ne fait pas : code NestJS / Android, migrations applicatives, logique métier.
 ```bash
 ./start-all.sh             # .env (si absent) + sync repos + démarre les services dont le repo a un Dockerfile
 ./start-all.sh --flush     # idem + supprime les clones inutiles (jamais ceux avec modifs/commits non poussés)
+./start-all.sh --no-front  # idem, sans cloner ni démarrer pokeledger-frontend (app Android, pas un service Docker)
 ./scripts/flush-repos.sh   # supprime seulement les clones propres
 ./status.sh                # état de tous les services
 ./stop-all.sh              # stop, garde les données

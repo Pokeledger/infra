@@ -8,6 +8,9 @@ mkdir -p services
 
 while read -r name url branch; do
   [[ -z "${name:-}" || "$name" == \#* ]] && continue
+  if [[ "${NO_FRONT:-0}" == "1" && "$name" == "pokeledger-frontend" ]]; then
+    echo "– $name ignoré (--no-front)"; continue
+  fi
   dir="services/$name"
 
   if [[ -d "$dir/.git" ]]; then
