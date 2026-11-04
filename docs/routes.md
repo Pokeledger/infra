@@ -9,6 +9,11 @@ fourni par Auth dans l'en-tête `Authorization: Bearer <jeton>`, et non un JWT.
 Core devra vérifier cette session en base ; cette protection n'est pas encore
 implémentée.
 
+Les exemples utilisent les ports locaux par défaut de Core (`3000`) et d'Auth
+(`3001`). Remplacez les valeurs entre `<...>` par vos propres données de
+développement. Pour les exemples avec `$SESSION_TOKEN`, utilisez le jeton
+obtenu à la connexion, sans le consigner dans un fichier ou un journal.
+
 ## Routes Core disponibles
 
 ### `GET /`
@@ -17,12 +22,20 @@ Route initiale du projet, accessible sans authentification.
 
 - Réponse `200` : `Hello World!`
 
+```sh
+curl 'http://localhost:3000/'
+```
+
 ### `GET /health/live`
 
 Vérifie que le processus répond, sans vérifier la disponibilité de PostgreSQL.
 Cette route est accessible sans authentification.
 
 - Réponse `200` : `{"status":"ok"}`
+
+```sh
+curl 'http://localhost:3000/health/live'
+```
 
 ### `GET /cards` — route temporaire de développement
 
@@ -63,6 +76,34 @@ n'y a pas de paramètres de pagination.
 Exemple :
 
 ```sh
+curl 'http://localhost:3000/cards?name=Pikachu&type=Lightning'
+```
+
+Le résultat dépend des données présentes dans le catalogue local. Exemple
+de réponse `200` sans résultat :
+
+```json
+[]
+```
+
+Autre exemple, si la carte Furret `swsh3-136` est présente dans le catalogue
+local avec ces valeurs :
+
+```sh
+curl 'http://localhost:3000/cards?name=Furret&setId=swsh3'
+```
+
+```json
+[{"id":"swsh3-136"}]
+```
+
+L'identifiant, le nom et le set correspondent aux données de
+[Cardex](https://cardex-api.dev/api/cards/swsh3-136), mais cette réponse reste
+celle de Core : elle ne contient que l'identifiant.
+
+Exemple avec l'en-tête prévu pour la future route protégée :
+
+```sh
 curl 'http://localhost:3000/cards?name=Pikachu&type=Lightning' \
   -H 'Authorization: Bearer <jeton_de_session>'
 ```
@@ -89,6 +130,29 @@ curl 'http://localhost:3000/cards/swsh3-136' \
   -H 'Authorization: Bearer <jeton_de_session>'
 ```
 
+À titre de référence pour concevoir la réponse future, voici un **extrait**
+des données de la carte `swsh3-136` fournies par
+[Cardex](https://cardex-api.dev/api/cards/swsh3-136) ; ce n'est **pas** une
+réponse actuelle ou un contrat confirmé de Core :
+
+```json
+{
+  "id": "swsh3-136",
+  "setId": "swsh3",
+  "name": "Furret",
+  "number": "136",
+  "rarity": "Uncommon",
+  "supertype": "Pokémon",
+  "types": [],
+  "hp": 110,
+  "evolvesFrom": "Sentret",
+  "nationalPokedexNumbers": [162]
+}
+```
+
+Les champs et le format exposés par Core restent à définir. Core lira son
+catalogue local et n'appellera pas Cardex directement.
+
 ## Routes Core pour les cartables à définir
 
 Les cartables sont des regroupements virtuels de cartes associés à un
@@ -98,6 +162,9 @@ pas les quantités de cartes dans l'inventaire.
 Les routes suivantes sont des **propositions**, non implémentées. Leurs
 contrats et les règles d'autorisation restent à confirmer. La vérification
 des sessions n'est pas encore implémentée dans Core.
+Les données de carte de l'extrait Cardex ci-dessus peuvent servir de référence,
+mais elles ne définissent ni la structure des réponses de cartable ni les
+identifiants de leurs associations.
 
 ### `GET /:userId/cartable` — proposition
 
@@ -110,6 +177,13 @@ Retourner la liste des cartables d'un utilisateur.
 
 - Paramètres, pagination, réponses et erreurs : à définir.
 
+Exemple de requête prévu (route non implémentée) :
+
+```sh
+curl 'http://localhost:3000/3f6c2a8e-7d4b-4e7a-9a51-2c0b8f1d6e93/cartable' \
+  -H "Authorization: Bearer $SESSION_TOKEN"
+```
+
 ### `GET /cartable/:idCartable/cards` — proposition
 
 Retourner les cartes d'un cartable selon son identifiant.
@@ -120,6 +194,13 @@ Retourner les cartes d'un cartable selon son identifiant.
 | `Authorization: Bearer <jeton>` | En-tête | Jeton de session prévu |
 
 - Paramètres, pagination, réponses et erreurs : à définir.
+
+Exemple de requête prévu (route non implémentée ; identifiant fictif) :
+
+```sh
+curl 'http://localhost:3000/cartable/<ID_CARTABLE>/cards' \
+  -H "Authorization: Bearer $SESSION_TOKEN"
+```
 
 ### `GET /cartable/:idCartable/cards/:idCartableCard` — proposition
 
@@ -133,6 +214,13 @@ Retourner une carte d'un cartable selon son identifiant dans ce cartable.
 
 - Réponses et erreurs : à définir.
 
+Exemple de requête prévu (route non implémentée ; identifiants fictifs) :
+
+```sh
+curl 'http://localhost:3000/cartable/<ID_CARTABLE>/cards/<ID_CARTE_DU_CARTABLE>' \
+  -H "Authorization: Bearer $SESSION_TOKEN"
+```
+
 ## Routes Auth disponibles
 
 Ces routes sont implémentées dans le service Auth, distinct de Core. Dans la
@@ -144,6 +232,13 @@ stack d'infrastructure, Auth est accessible sur le port hôte `3001` par défaut
 Routes de santé du service Auth.
 
 - Réponse `200` ; `503` si la base ne répond pas.
+
+Exemples :
+
+```sh
+curl -i 'http://localhost:3001/health/live'
+curl -i 'http://localhost:3001/health/ready'
+```
 
 ### `POST /auth/register`
 
@@ -157,6 +252,25 @@ Créer un compte utilisateur. Corps de la requête :
 
 - Réponse `201` : `id`, `email`, `username`, `createdAt`.
 
+Exemple de requête :
+
+```sh
+curl -X POST 'http://localhost:3001/auth/register' \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"ash@example.com","username":"Ash_Ketchum","password":"<MOT_DE_PASSE>"}'
+```
+
+Exemple de réponse `201` (les identifiants et dates sont fictifs) :
+
+```json
+{
+  "id": "3f6c2a8e-7d4b-4e7a-9a51-2c0b8f1d6e93",
+  "email": "ash@example.com",
+  "username": "Ash_Ketchum",
+  "createdAt": "2026-11-01T12:00:00.000Z"
+}
+```
+
 ### `POST /auth/login`
 
 Authentifier un utilisateur et ouvrir une session. Corps de la requête :
@@ -169,6 +283,28 @@ Authentifier un utilisateur et ouvrir une session. Corps de la requête :
 - Réponse `200` : `token`, `expiresAt`, `user`.
 - Réponse `401` : `INVALID_CREDENTIALS`, que le compte existe ou non.
 
+Exemple de requête :
+
+```sh
+curl -X POST 'http://localhost:3001/auth/login' \
+  -H 'Content-Type: application/json' \
+  -d '{"identifier":"ash@example.com","password":"<MOT_DE_PASSE>"}'
+```
+
+Exemple de réponse `200` (valeurs fictives ; le jeton réel est opaque) :
+
+```json
+{
+  "token": "<JETON_DE_SESSION>",
+  "expiresAt": "2027-01-30T12:00:00.000Z",
+  "user": {
+    "id": "3f6c2a8e-7d4b-4e7a-9a51-2c0b8f1d6e93",
+    "username": "Ash_Ketchum",
+    "role": "user"
+  }
+}
+```
+
 ### `POST /auth/refresh`
 
 Renouveler une session.
@@ -180,6 +316,19 @@ Renouveler une session.
 - Réponse `200` : `expiresAt`.
 - Réponse `401` : `UNAUTHORIZED`.
 
+Exemple de requête :
+
+```sh
+curl -X POST 'http://localhost:3001/auth/refresh' \
+  -H "Authorization: Bearer $SESSION_TOKEN"
+```
+
+Exemple de réponse `200` :
+
+```json
+{"expiresAt":"2027-02-02T09:30:00.000Z"}
+```
+
 ### `POST /auth/logout`
 
 Fermer une session.
@@ -189,6 +338,15 @@ Fermer une session.
 | `Authorization: Bearer <token>` | En-tête | Jeton de session |
 
 - Réponse `204`.
+
+Exemple de requête :
+
+```sh
+curl -i -X POST 'http://localhost:3001/auth/logout' \
+  -H "Authorization: Bearer $SESSION_TOKEN"
+```
+
+Une réponse `204` ne contient pas de corps.
 
 Les erreurs Auth contiennent `statusCode`, `code` et `message`, ainsi que
 `errors` pour les réponses `400` et `409`. Pour le contrat détaillé et les
