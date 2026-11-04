@@ -133,37 +133,63 @@ Retourner une carte d'un cartable selon son identifiant dans ce cartable.
 
 - Réponses et erreurs : à définir.
 
-## Routes Auth à définir
+## Routes Auth disponibles
 
-Les routes ci-dessous sont une **ébauche proposée** : leurs chemins, méthodes
-et contrats doivent être confirmés dans le service Auth. Elles ne sont pas
-implémentées dans ce dépôt.
+Ces routes sont implémentées dans le service Auth, distinct de Core. Dans la
+stack d'infrastructure, Auth est accessible sur le port hôte `3001` par défaut
+(configurable avec `AUTH_PORT`).
 
-### `POST /inscription` — proposition
+### `GET /health/live` et `GET /health/ready`
 
-Créer un compte utilisateur.
+Routes de santé du service Auth.
 
-Paramètres proposés pour le corps de la requête :
+- Réponse `200` ; `503` si la base ne répond pas.
 
-| Paramètre | Type | Description |
-| --- | --- | --- |
-| `email` | Chaîne | Adresse courriel du compte |
-| `password` | Chaîne | Mot de passe du compte |
+### `POST /auth/register`
 
-- Champs supplémentaires et règles de validation : à confirmer avec Auth.
-- Réponses et erreurs : à définir.
-
-### `POST /connexion` — proposition
-
-Authentifier un utilisateur et ouvrir une session.
-
-Paramètres proposés pour le corps de la requête :
+Créer un compte utilisateur. Corps de la requête :
 
 | Paramètre | Type | Description |
 | --- | --- | --- |
 | `email` | Chaîne | Adresse courriel du compte |
+| `username` | Chaîne | Nom d'utilisateur du compte |
 | `password` | Chaîne | Mot de passe du compte |
 
-- Règles de validation : à confirmer avec Auth.
-- Réponses et erreurs : à définir.
-- Auth gère les sessions ; Core vérifiera le jeton de session en lecture seule.
+- Réponse `201` : `id`, `email`, `username`, `createdAt`.
+
+### `POST /auth/login`
+
+Authentifier un utilisateur et ouvrir une session. Corps de la requête :
+
+| Paramètre | Type | Description |
+| --- | --- | --- |
+| `identifier` | Chaîne | Adresse courriel ou nom d'utilisateur |
+| `password` | Chaîne | Mot de passe du compte |
+
+- Réponse `200` : `token`, `expiresAt`, `user`.
+- Réponse `401` : `INVALID_CREDENTIALS`, que le compte existe ou non.
+
+### `POST /auth/refresh`
+
+Renouveler une session.
+
+| Paramètre | Emplacement | Description |
+| --- | --- | --- |
+| `Authorization: Bearer <token>` | En-tête | Jeton de session |
+
+- Réponse `200` : `expiresAt`.
+- Réponse `401` : `UNAUTHORIZED`.
+
+### `POST /auth/logout`
+
+Fermer une session.
+
+| Paramètre | Emplacement | Description |
+| --- | --- | --- |
+| `Authorization: Bearer <token>` | En-tête | Jeton de session |
+
+- Réponse `204`.
+
+Les erreurs Auth contiennent `statusCode`, `code` et `message`, ainsi que
+`errors` pour les réponses `400` et `409`. Pour le contrat détaillé et les
+règles de validation, consulter `docs/api/auth.md` dans le dépôt Auth.
