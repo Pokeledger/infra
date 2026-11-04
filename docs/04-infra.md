@@ -14,7 +14,7 @@ compose, env, ports, scripts ou rôles.
 | `.env`                                                  | Config locale (**ignoré par git**)                                        |
 | [repos.txt](../repos.txt)                               | `nom url branche` des services à cloner                                   |
 | [scripts/sync-repos.sh](../scripts/sync-repos.sh)       | Clone ou met à jour chaque repo dans `services/` ; **ignore** (avertissement) un repo absent, inaccessible ou vide ; ne touche pas à un clone modifié |
-| [start-all.sh](../start-all.sh) | Active les profils compose des services dont le repo a un `Dockerfile`, puis `up --build -d` ; `--flush` appelle `flush-repos.sh` |
+| [start-all.sh](../start-all.sh) | Active les profils compose des services dont le repo a un `Dockerfile`, puis `up --build -d` ; `--flush` appelle `flush-repos.sh` ; `--no-front` saute le frontend (variable `NO_FRONT=1` lue par `sync-repos.sh`) |
 | [scripts/flush-repos.sh](../scripts/flush-repos.sh) | Supprime les clones de `services/` **sans** modification ni commit non poussé |
 | [postgres/init/01-init.sh](../postgres/init/01-init.sh) | Crée rôles et schémas (1re création du volume uniquement)                 |
 | `services/`                                             | Repos clonés (**ignoré par git**)                                         |
@@ -33,6 +33,10 @@ compose, env, ports, scripts ou rôles.
 | auth         | `./services/pokeledger-auth`         | `${AUTH_PORT:-3001}` → 3000     | `auth`    | postgres                  | ❌ aucun          |
 | catalog-sync | `./services/pokeledger-catalog-sync` | **aucun**                       | `workers` | postgres, redis           | ❌ aucun          |
 
+
+**Frontend (hors Docker)** : `pokeledger-frontend` (app Android, Kotlin/Compose) figure dans `repos.txt` pour être cloné dans `./services/`,
+mais il n'a ni `Dockerfile`, ni bloc dans `docker-compose.yml`, ni port. `./start-all.sh` l'ignore avec un avertissement à chaque lancement : comportement attendu.
+L'app se compile et se lance avec Android Studio, pas avec Docker. `--no-front` évite le clone et l'avertissement.
 
 Chaque service d'application reçoit seulement les variables dont il a besoin
 (`DATABASE_URL` avec **son** rôle, `REDIS_URL`).
@@ -78,6 +82,7 @@ avec les équipes de service (schéma cible des migrations, `multiSchema`).
 ```bash
 ./start-all.sh                       # démarre tout ce dont le repo a un Dockerfile (postgres, redis + services prêts)
 ./start-all.sh --flush               # idem + supprime ensuite les clones propres de services/
+./start-all.sh --no-front            # idem, sans cloner ni démarrer pokeledger-frontend
 ./status.sh                       # état de tous les services (tous profils)
 ./logs.sh                     # suivre
 docker compose ps             # états + health
@@ -105,6 +110,7 @@ docker compose config -q      # valider le YAML
 | Symptôme                                         | Cause probable                                 | Action                                                           |
 | ------------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------- |
 | `./start-all.sh` échoue au clonage                      | Pas de clé SSH Bitbucket / branche inexistante | Vérifier `ssh -T git@bitbucket.org`, la branche dans `repos.txt` |
+| Avertissement « sans Dockerfile » pour `pokeledger-frontend` | Normal : app Android, pas un service Docker | Rien à faire |
 | `build` : `services/…` introuvable               | `sync` non exécuté / clone échoué              | `./scripts/sync-repos.sh`                                                      |
 | Rôle ou schéma manquant / mot de passe refusé    | Volume créé avant la modif d'init              | `./reset-all.sh`                                                     |
 | `permission denied for schema/table` côté worker | Table non créée par `core_svc`                 | Rejouer les migrations avec `core_svc`                           |
