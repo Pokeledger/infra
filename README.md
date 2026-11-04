@@ -42,9 +42,9 @@ Auth et catalog-sync s'ajoutent donc tout seuls dès que leur repo est livré.
 (le code n'est plus nécessaire pour faire tourner les images ; `./start-all.sh` les reclone au besoin).
 
 `pokeledger-frontend` (app Android) est listé dans `repos.txt` pour être cloné avec les autres, mais ce n'est **pas** un service Docker :
-il n'a pas de `Dockerfile` ni de bloc dans `docker-compose.yml`. `./start-all.sh` affiche donc un avertissement
-« sans Dockerfile, ignoré » pour lui à chaque lancement. C'est normal, il n'y a rien à corriger.
-`./start-all.sh --no-front` saute complètement le frontend (ni clone, ni démarrage, ni avertissement).
+il n'a pas de `Dockerfile` ni de bloc dans `docker-compose.yml`. `./start-all.sh` le clone mais ne le démarre pas
+(message « app Android, non démarrée par Docker » à chaque lancement). C'est normal, il n'y a rien à corriger.
+`./start-all.sh --no-front` saute complètement le frontend (ni clone, ni démarrage).
 
 catalog-sync n'est **jamais** exposé en HTTP. L'import/export est un module de Core (pas de service séparé).
 

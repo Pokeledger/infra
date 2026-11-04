@@ -35,8 +35,8 @@ compose, env, ports, scripts ou rôles.
 
 
 **Frontend (hors Docker)** : `pokeledger-frontend` (app Android, Kotlin/Compose) figure dans `repos.txt` pour être cloné dans `./services/`,
-mais il n'a ni `Dockerfile`, ni bloc dans `docker-compose.yml`, ni port. `./start-all.sh` l'ignore avec un avertissement à chaque lancement : comportement attendu.
-L'app se compile et se lance avec Android Studio, pas avec Docker. `--no-front` évite le clone et l'avertissement.
+mais il n'a ni `Dockerfile`, ni bloc dans `docker-compose.yml`, ni port. `./start-all.sh` le clone mais ne le démarre jamais (message d'information à chaque lancement) : comportement attendu.
+L'app se compile et se lance avec Android Studio, pas avec Docker. `--no-front` évite le clone.
 
 Chaque service d'application reçoit seulement les variables dont il a besoin
 (`DATABASE_URL` avec **son** rôle, `REDIS_URL`).
@@ -110,7 +110,7 @@ docker compose config -q      # valider le YAML
 | Symptôme                                         | Cause probable                                 | Action                                                           |
 | ------------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------- |
 | `./start-all.sh` échoue au clonage                      | Pas de clé SSH Bitbucket / branche inexistante | Vérifier `ssh -T git@bitbucket.org`, la branche dans `repos.txt` |
-| Avertissement « sans Dockerfile » pour `pokeledger-frontend` | Normal : app Android, pas un service Docker | Rien à faire |
+| Message « app Android, non démarrée par Docker » pour `pokeledger-frontend` | Normal : app Android, pas un service Docker | Rien à faire |
 | `build` : `services/…` introuvable               | `sync` non exécuté / clone échoué              | `./scripts/sync-repos.sh`                                                      |
 | Rôle ou schéma manquant / mot de passe refusé    | Volume créé avant la modif d'init              | `./reset-all.sh`                                                     |
 | `permission denied for schema/table` côté worker | Table non créée par `core_svc`                 | Rejouer les migrations avec `core_svc`                           |

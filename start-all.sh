@@ -40,10 +40,11 @@ add() { # add <profil-compose> <repo>
 }
 add auth pokeledger-auth
 add workers pokeledger-catalog-sync
+# Le frontend (app Android) n'est pas un service Docker : jamais de `add`, seulement un message.
 if [[ "$no_front" == "1" ]]; then
   echo "– pokeledger-frontend ignoré (--no-front)"
 else
-  add frontend pokeledger-frontend
+  echo "– pokeledger-frontend : app Android, non démarrée par Docker"
 fi
 
 # ${profiles[@]+...} : tableau vide sans erreur (bash 3.2 de macOS)
