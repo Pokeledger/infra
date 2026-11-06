@@ -32,6 +32,7 @@ Le fichier `.env` est créé automatiquement depuis `.env.example` au premier d�
 | auth | 3001 | `auth` | `pokeledger-auth` |
 | catalog-sync | aucun | `workers` | `pokeledger-catalog-sync` |
 | postgres | 5432 | _(défaut)_ | image `postgres:17` |
+| adminer | 8080 (localhost uniquement) | _(défaut)_ | image `adminer:5` |
 | redis | 6379 | _(défaut)_ | image `redis:7-alpine` |
 
 `./start-all.sh` démarre automatiquement **tous les services dont le repo est prêt** (présence d'un
@@ -41,6 +42,14 @@ Auth et catalog-sync s'ajoutent donc tout seuls dès que leur repo est livré.
 (le code n'est plus nécessaire pour faire tourner les images ; `./start-all.sh` les reclone au besoin).
 
 catalog-sync n'est **jamais** exposé en HTTP. L'import/export est un module de Core (pas de service séparé).
+
+### Consulter la base de données
+
+Après le démarrage, ouvrir [http://localhost:8080](http://localhost:8080) (ou le
+port `ADMINER_PORT` configuré dans `.env`). Dans Adminer, choisir **PostgreSQL**,
+utiliser le serveur `postgres`, puis saisir `POSTGRES_USER`, `POSTGRES_PASSWORD`
+et `POSTGRES_DB` depuis le fichier `.env` local. Adminer permet aussi de modifier
+les données selon les droits du compte utilisé ; son accès est limité à localhost.
 
 ## Documentation
 
