@@ -177,9 +177,11 @@ Retourner la liste des classeurs de l'utilisateur de la session.
 
 | Paramètre | Emplacement | Description |
 | --- | --- | --- |
+| `name` | Requête | Filtre sur le nom du classeur (facultatif, chaîne non vide) |
 | `Authorization: Bearer <jeton>` | En-tête | Jeton de session prévu |
 
-- Pagination, réponses et erreurs : à définir.
+- Un paramètre inconnu ou une valeur vide donne `400` (comportement de la branche `feature/ajout-carte-cartable`).
+- Pagination et corps de réponse : à définir.
 
 Exemple de requête prévu (route non implémentée) :
 
@@ -194,9 +196,13 @@ Retourner les cartes d'un classeur de l'utilisateur de la session.
 | Paramètre | Emplacement | Description |
 | --- | --- | --- |
 | `binderId` | Chemin | Identifiant du classeur |
+| `name` | Requête | Filtre sur le nom de la carte (facultatif, chaîne non vide) |
+| `state` | Requête | `normal`, `holographique`, `reverse-holo` ou `full-holo` (facultatif) |
+| `scanned` | Requête | `true` ou `false` (facultatif) |
 | `Authorization: Bearer <jeton>` | En-tête | Jeton de session prévu |
 
-- Paramètres, pagination, réponses et erreurs : à définir.
+- Un paramètre inconnu ou invalide donne `400` (branche `feature/ajout-carte-cartable`).
+- Pagination et corps de réponse : à définir.
 
 Exemple de requête prévu (route non implémentée ; identifiant fictif) :
 
@@ -243,6 +249,10 @@ erreurs : à définir.
 | `POST /binders/:binderId/cards/:binderCardId/states` | Ajouter un état (`state`, `quantity`) |
 | `PUT /binders/:binderId/cards/:binderCardId/states/:cardStateId` | Modifier un état |
 | `DELETE /binders/:binderId/cards/:binderCardId/states/:cardStateId` | Supprimer un état |
+
+Dans la branche, un corps contenant un champ inconnu est refusé avec `400` ;
+un classeur, une carte ou un état introuvable donne `404`, et un doublon ou un
+conflit `409`. Les corps de réponse ne sont pas figés.
 
 Dans la branche, `binderId`, `binderCardId` et `cardStateId` sont des entiers ;
 `userId` est un UUID. Les routes de la branche sont protégées temporairement par
