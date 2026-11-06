@@ -71,7 +71,12 @@ Points d'attention opérationnels :
 - `REVOKE ALL ON SCHEMA public FROM PUBLIC` : aucun service n'écrit dans `public`.
 Prisma stocke sa table `_prisma_migrations` dans le schéma de sa connexion : **à valider**
 avec les équipes de service (schéma cible des migrations, `multiSchema`).
-- `core_svc` crée les tables de `catalog/collection/goals/history` ⇒ **ses migrations s'exécutent avec** `core_svc`.
+- Le schéma `catalog` appartient à `core_svc`. `catalog_sync_svc` a `USAGE` et `CREATE`
+  sur ce schéma : il peut y créer les objets du catalogue, dont les tables, qui lui appartiennent.
+  PostgreSQL ne permet pas de limiter `CREATE` aux seules tables.
+- Les tables créées par `catalog_sync_svc` donnent automatiquement `SELECT` à `core_svc`
+  (pas de droit d'écriture). Les tables Core des schémas `collection/goals/history`, et ses
+  propres tables de `catalog`, restent créées par les migrations exécutées avec `core_svc`.
 - Auth gère seul son schéma `auth` (migrations avec `auth_svc`). Exception : `core_svc` a `USAGE` sur `auth` et `SELECT` sur `auth.sessions` seulement (ajouté par la migration d'Auth).
 - Créer un nouveau schéma/rôle ⇒ modifier `01-init.sh`, la matrice d'accès, `.env.example`, le compose, et ce document.
 
@@ -113,7 +118,7 @@ docker compose config -q      # valider le YAML
 | Message « app Android, non démarrée par Docker » pour `pokeledger-frontend` | Normal : app Android, pas un service Docker | Rien à faire |
 | `build` : `services/…` introuvable               | `sync` non exécuté / clone échoué              | `./scripts/sync-repos.sh`                                                      |
 | Rôle ou schéma manquant / mot de passe refusé    | Volume créé avant la modif d'init              | `./reset-all.sh`                                                     |
-| `permission denied for schema/table` côté worker | Table non créée par `core_svc`                 | Rejouer les migrations avec `core_svc`                           |
+| `permission denied for schema/table` côté worker | Volume initialisé avant l'ajout du droit `CREATE` ou table hors `catalog` | Appliquer les permissions de `01-init.sh` manuellement, ou recréer le volume après sauvegarde |
 | Port déjà utilisé                                | Conflit local                                  | Changer `*_PORT` dans `.env`                                     |
 | Init SQL en erreur                               | Apostrophe dans un mot de passe                | Retirer l'apostrophe, `./reset-all.sh`                               |
 
@@ -135,5 +140,3 @@ docker compose config -q      # valider le YAML
 | 8   | Variables Cardex / courriel absentes                                                                                                          | Services futurs                   | Voir « À venir »                                                          |
 | 9   | `./reset-all.sh` ne redémarre pas la stack                                                                                                        | –                                 | Documenté ; enchaîner avec `./start-all.sh`                                      |
 | 10  | Redis sans mot de passe, ports Postgres/Redis exposés sur l'hôte                                                                              | Acceptable en dev local seulement | Ne pas déployer tel quel                                                  |
-
-

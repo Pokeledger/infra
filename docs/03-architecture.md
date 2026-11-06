@@ -82,12 +82,13 @@ history     ← Core               : events, import_batches
 | Rôle | auth | catalog | collection | goals | history |
 |---|---|---|---|---|---|
 | `auth_svc` | **propriétaire** | – | – | – | – |
-| `core_svc` | – | **propriétaire** | **propriétaire** | **propriétaire** | **propriétaire** |
-| `catalog_sync_svc` | – | lecture + écriture | – | – | – |
+| `core_svc` | – | **propriétaire du schéma** | **propriétaire** | **propriétaire** | **propriétaire** |
+| `catalog_sync_svc` | – | crée ses tables, lit/écrit les tables Core | – | – | – |
 
-> ⚠ Les droits de `catalog_sync_svc` passent par `ALTER DEFAULT PRIVILEGES FOR ROLE core_svc` :
-> ils ne s'appliquent qu'aux tables **créées par `core_svc`**. Les migrations Core
-> s'exécutent donc **avec `core_svc`**.
+Le schéma `catalog` appartient à `core_svc`, qui continue d'exécuter ses propres migrations.
+`catalog_sync_svc` a `USAGE` et `CREATE` sur `catalog` ; les tables qu'il crée lui appartiennent.
+Les privilèges par défaut accordent à Core `SELECT` seulement sur ces tables. Pour les tables
+créées par Core, les privilèges par défaut accordent à catalog-sync lecture et écriture.
 
 ### À modéliser (T01 / P2A26E1-135) — liste de besoins, détail à venir
 

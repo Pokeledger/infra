@@ -47,6 +47,8 @@ il n'a pas de `Dockerfile` ni de bloc dans `docker-compose.yml`. `./start-all.sh
 `./start-all.sh --no-front` saute complètement le frontend (ni clone, ni démarrage).
 
 catalog-sync n'est **jamais** exposé en HTTP. L'import/export est un module de Core (pas de service séparé).
+Dans PostgreSQL, le schéma `catalog` appartient à Core; catalog-sync peut y créer ses tables,
+que Core peut lire sans les modifier.
 
 ## Documentation
 
