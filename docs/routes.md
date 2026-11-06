@@ -4,6 +4,9 @@ Ce document est un début de référence. Core et Auth sont deux services
 distincts : les routes d'inscription et de connexion relèvent d'Auth, pas de
 Core.
 
+États utilisés : **disponible** (implémentée), **temporaire** (développement
+uniquement), **proposition** ou **prévue** (non implémentée, contrat à confirmer), **en revue** (code dans une branche non fusionnée).
+
 L'authentification prévue des routes métier utilise un jeton de session opaque
 fourni par Auth dans l'en-tête `Authorization: Bearer <jeton>`, et non un JWT.
 Core devra vérifier cette session en base ; cette protection n'est pas encore
@@ -14,7 +17,7 @@ Les exemples utilisent les ports locaux par défaut de Core (`3000`) et d'Auth
 développement. Pour les exemples avec `$SESSION_TOKEN`, utilisez le jeton
 obtenu à la connexion, sans le consigner dans un fichier ou un journal.
 
-## Routes Core disponibles
+## Routes Core — disponibles
 
 ### `GET /`
 
@@ -37,7 +40,7 @@ Cette route est accessible sans authentification.
 curl 'http://localhost:3000/health/live'
 ```
 
-### `GET /cards` — route temporaire de développement
+### `GET /cards` — temporaire
 
 Liste les identifiants des cartes du catalogue local, sans appel direct à
 Cardex. La route est **non protégée** : la vérification des sessions n'est pas
@@ -61,7 +64,7 @@ Paramètres et en-tête prévus :
 | `supertype` | Requête | Supertype (facultatif) |
 | `type` | Requête | Un élément du tableau `types` de la carte (facultatif) |
 
-Les valeurs sont des chaînes comparées **exactement**, sans distinction de
+Les valeurs sont des chaînes comparées par égalité, sans distinction de
 casse. Les filtres combinés doivent tous correspondre ; `type` est filtré en
 mémoire après les autres filtres. Une chaîne vide est acceptée et comparée
 comme telle. Les paramètres inconnus ou répétés sont refusés avec `400` ; il
@@ -108,7 +111,7 @@ curl 'http://localhost:3000/cards?name=Pikachu&type=Lightning' \
   -H 'Authorization: Bearer <jeton_de_session>'
 ```
 
-## Routes Core pour les cartes à définir
+## Routes Core — cartes (proposition)
 
 ### `GET /cards/:cardId` — proposition
 
@@ -153,44 +156,44 @@ réponse actuelle ou un contrat confirmé de Core :
 Les champs et le format exposés par Core restent à définir. Core lira son
 catalogue local et n'appellera pas Cardex directement.
 
-## Routes Core pour les cartables à définir
+## Routes Core — classeurs (proposition)
 
-Les cartables sont des regroupements virtuels de cartes associés à un
-utilisateur. Un utilisateur peut avoir plusieurs cartables. Ils ne modifient
+Un classeur (*binder*) est un regroupement virtuel de cartes associé à un
+utilisateur. Un utilisateur peut avoir plusieurs classeurs. Ils ne modifient
 pas les quantités de cartes dans l'inventaire.
 
-Les routes suivantes sont des **propositions**, non implémentées. Leurs
-contrats et les règles d'autorisation restent à confirmer. La vérification
-des sessions n'est pas encore implémentée dans Core.
+Toutes les routes ci-dessous sont des **propositions**, non implémentées. Leurs
+contrats restent à confirmer. L'utilisateur n'apparaît jamais dans l'URL : Core
+le déduit de la session (jeton Bearer). Pour chaque route portant un
+`binderId`, Core vérifie que le classeur appartient à l'utilisateur de la
+session. La vérification des sessions n'est pas encore implémentée dans Core.
 Les données de carte de l'extrait Cardex ci-dessus peuvent servir de référence,
-mais elles ne définissent ni la structure des réponses de cartable ni les
+mais elles ne définissent ni la structure des réponses de classeur ni les
 identifiants de leurs associations.
 
-### `GET /:userId/cartable` — proposition
+### `GET /binders` — proposition
 
-Retourner la liste des cartables d'un utilisateur.
+Retourner la liste des classeurs de l'utilisateur de la session.
 
 | Paramètre | Emplacement | Description |
 | --- | --- | --- |
-| `userId` | Chemin | Identifiant de l'utilisateur |
 | `Authorization: Bearer <jeton>` | En-tête | Jeton de session prévu |
 
-- Paramètres, pagination, réponses et erreurs : à définir.
+- Pagination, réponses et erreurs : à définir.
 
 Exemple de requête prévu (route non implémentée) :
 
 ```sh
-curl 'http://localhost:3000/3f6c2a8e-7d4b-4e7a-9a51-2c0b8f1d6e93/cartable' \
-  -H "Authorization: Bearer $SESSION_TOKEN"
+curl 'http://localhost:3000/binders'   -H "Authorization: Bearer $SESSION_TOKEN"
 ```
 
-### `GET /cartable/:idCartable/cards` — proposition
+### `GET /binders/:binderId/cards` — proposition
 
-Retourner les cartes d'un cartable selon son identifiant.
+Retourner les cartes d'un classeur de l'utilisateur de la session.
 
 | Paramètre | Emplacement | Description |
 | --- | --- | --- |
-| `idCartable` | Chemin | Identifiant du cartable |
+| `binderId` | Chemin | Identifiant du classeur |
 | `Authorization: Bearer <jeton>` | En-tête | Jeton de session prévu |
 
 - Paramètres, pagination, réponses et erreurs : à définir.
@@ -198,18 +201,17 @@ Retourner les cartes d'un cartable selon son identifiant.
 Exemple de requête prévu (route non implémentée ; identifiant fictif) :
 
 ```sh
-curl 'http://localhost:3000/cartable/<ID_CARTABLE>/cards' \
-  -H "Authorization: Bearer $SESSION_TOKEN"
+curl 'http://localhost:3000/binders/<BINDER_ID>/cards'   -H "Authorization: Bearer $SESSION_TOKEN"
 ```
 
-### `GET /cartable/:idCartable/cards/:idCartableCard` — proposition
+### `GET /binders/:binderId/cards/:binderCardId` — proposition
 
-Retourner une carte d'un cartable selon son identifiant dans ce cartable.
+Retourner une carte d'un classeur selon son identifiant dans ce classeur.
 
 | Paramètre | Emplacement | Description |
 | --- | --- | --- |
-| `idCartable` | Chemin | Identifiant du cartable |
-| `idCartableCard` | Chemin | Identifiant de la carte dans le cartable |
+| `binderId` | Chemin | Identifiant du classeur |
+| `binderCardId` | Chemin | Identifiant de la carte dans le classeur |
 | `Authorization: Bearer <jeton>` | En-tête | Jeton de session prévu |
 
 - Réponses et erreurs : à définir.
@@ -217,137 +219,108 @@ Retourner une carte d'un cartable selon son identifiant dans ce cartable.
 Exemple de requête prévu (route non implémentée ; identifiants fictifs) :
 
 ```sh
-curl 'http://localhost:3000/cartable/<ID_CARTABLE>/cards/<ID_CARTE_DU_CARTABLE>' \
-  -H "Authorization: Bearer $SESSION_TOKEN"
+curl 'http://localhost:3000/binders/<BINDER_ID>/cards/<BINDER_CARD_ID>'   -H "Authorization: Bearer $SESSION_TOKEN"
 ```
 
-## Routes Auth disponibles
+### Autres routes de classeur — propositions
 
-Ces routes sont implémentées dans le service Auth, distinct de Core. Dans la
-stack d'infrastructure, Auth est accessible sur le port hôte `3001` par défaut
-(configurable avec `AUTH_PORT`).
+Ces routes existent dans la branche `feature/ajout-carte-cartable` de Core
+(non fusionnée dans `develop`), mais avec un `userId` dans l'URL et un chemin
+`binder/` au singulier. La cible documentée ici est la forme sans `userId`, avec
+`/binders` au pluriel et l'utilisateur pris dans la session. Corps, réponses et
+erreurs : à définir.
 
-### `GET /health/live` et `GET /health/ready`
+| Route | Rôle |
+| --- | --- |
+| `GET /binders/:binderId` | Consulter un classeur |
+| `POST /binders` | Créer un classeur (`name`, `complete`) |
+| `PUT /binders/:binderId` | Modifier un classeur (`name`, `complete`) |
+| `DELETE /binders/:binderId` | Supprimer un classeur ; retire ses associations, jamais les possessions (RM-BND-02) |
+| `POST /binders/:binderId/cards` | Ajouter une carte du catalogue (`cardId`, `scanned`, `quantity`, `state`, `states`) |
+| `POST /binders/:binderId/manual-cards` | Ajouter une carte saisie à la main (`name`, `setName`, `number`, …) |
+| `PUT /binders/:binderId/cards/:binderCardId` | Modifier une carte du classeur (`scanned`, `quantity`) |
+| `DELETE /binders/:binderId/cards/:binderCardId` | Retirer une carte du classeur |
+| `POST /binders/:binderId/cards/:binderCardId/states` | Ajouter un état (`state`, `quantity`) |
+| `PUT /binders/:binderId/cards/:binderCardId/states/:cardStateId` | Modifier un état |
+| `DELETE /binders/:binderId/cards/:binderCardId/states/:cardStateId` | Supprimer un état |
 
-Routes de santé du service Auth.
+Dans la branche, `binderId`, `binderCardId` et `cardStateId` sont des entiers ;
+`userId` est un UUID. Les routes de la branche sont protégées temporairement par
+`NODE_ENV=development` et `ENABLE_UNPROTECTED_BINDERS_ROUTE=true` (sinon `404`),
+comme `/cards` avec `ENABLE_UNPROTECTED_CARDS_ROUTE`.
 
-- Réponse `200` ; `503` si la base ne répond pas.
+## Routes Core — prévues par l'architecture (proposition)
 
-Exemples :
+Chemins issus de `docs/03-architecture.md` et `docs/02-regles-metier.md`. Aucune
+n'est implémentée. Toutes exigent une session valide
+(`Authorization: Bearer <jeton>`), sauf mention contraire ; une session absente
+ou expirée répond `401`. Contrats JSON, pagination et codes HTTP : à définir
+sauf mention.
 
-```sh
-curl -i 'http://localhost:3001/health/live'
-curl -i 'http://localhost:3001/health/ready'
-```
+### `POST /catalog/match` — proposition
 
-### `POST /auth/register`
+Recherche dans le catalogue local à partir des informations reconnues par OCR.
+Core n'appelle pas Cardex. Au plus 10 candidats au premier résultat. La
+recherche ne crée jamais de possession. Carte introuvable en local : enchaîner
+avec `POST /catalog/verify`.
 
-Créer un compte utilisateur. Corps de la requête :
+### `POST /catalog/verify` — proposition
 
-| Paramètre | Type | Description |
+Demande à catalog-sync, via un job Redis `verify`, de contrôler une carte ou un
+set sur Cardex. Corps : `type` (`card` ou `set`) et critères (détail à définir).
+
+- Réponse : `found`, `absent` ou `unavailable`. Seul `absent` signifie « non
+  répertoriée » ; une panne, un délai ou un quota donnent `unavailable`. Sans
+  résultat dans le délai (environ 3 s), Core répond aussi `unavailable`.
+- Une carte locale ne peut être créée qu'après un verdict `absent` récent.
+
+### `POST /admin/catalog/sync` — proposition
+
+Déclenche une synchronisation du catalogue. Rôle `admin` requis (`403` sinon).
+Paramètre de requête `mode` : `full` ou `incremental`. Core enfile un job
+`sync` ; catalog-sync écrit `catalog.sets`, `catalog.cards` et
+`catalog.sync_runs`, sans supprimer de carte. Le suivi se fait par polling.
+
+### `GET /admin/catalog/sync/:id` — proposition
+
+Lit l'état d'une exécution dans `catalog.sync_runs`. Rôle `admin` requis.
+
+### `POST /import/preview` — proposition
+
+Reçoit un fichier d'inventaire et renvoie un aperçu sans rien écrire (lignes
+reconnues, ajout prévu, lignes non reconnues avec motif). L'import est une
+fusion : `final = existant + importé` par carte et finition.
+
+### `POST /import/apply` — proposition
+
+Applique l'aperçu confirmé, de façon atomique et idempotente par lot. Un
+fichier invalide n'écrit rien. Crée un seul événement d'historique `Import`.
+
+### `/export` — proposition
+
+Exporte l'inventaire du compte connecté (identité de carte, finition,
+quantité), sans classeurs, objectifs ni secrets. Méthode HTTP (`GET` ou
+`POST`) et format de fichier encore à fixer (RM-IMX-02).
+
+## Routes Auth
+
+Le service Auth est distinct de Core. Dans la stack d'infrastructure, il est
+accessible sur le port hôte `3001` par défaut (configurable avec `AUTH_PORT`).
+Le contrat détaillé (corps, réponses, erreurs, règles de validation) est
+maintenu dans `docs/api/auth.md` du dépôt Auth ; il fait foi.
+
+| Route | Rôle | État |
 | --- | --- | --- |
-| `email` | Chaîne | Adresse courriel du compte |
-| `username` | Chaîne | Nom d'utilisateur du compte |
-| `password` | Chaîne | Mot de passe du compte |
+| `GET /health/live`, `GET /health/ready` | Santé du service | disponible |
+| `POST /auth/register` | Créer un compte | disponible (`develop` d'Auth) |
+| `POST /auth/login` | Ouvrir une session et obtenir un jeton opaque | en revue (branche `P2A26E1-8-connexion`) |
+| `POST /auth/refresh` | Repousser l'expiration de la session (le jeton ne change pas) | en revue (même branche) |
+| `POST /auth/logout` | Fermer la session | en revue (même branche) |
+| `POST /auth/forgot` | Demander la réinitialisation du mot de passe (réponse neutre, sans révéler si le compte existe ; RM-ACC-08, RM-ACC-09) | prévue |
+| `POST /auth/reset` | Confirmer avec le secret et le nouveau mot de passe ; coupe les sessions existantes (RM-ACC-09, RM-ACC-10) | prévue |
 
-- Réponse `201` : `id`, `email`, `username`, `createdAt`.
-
-Exemple de requête :
-
-```sh
-curl -X POST 'http://localhost:3001/auth/register' \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"ash@example.com","username":"Ash_Ketchum","password":"<MOT_DE_PASSE>"}'
-```
-
-Exemple de réponse `201` (les identifiants et dates sont fictifs) :
-
-```json
-{
-  "id": "3f6c2a8e-7d4b-4e7a-9a51-2c0b8f1d6e93",
-  "email": "ash@example.com",
-  "username": "Ash_Ketchum",
-  "createdAt": "2026-11-01T12:00:00.000Z"
-}
-```
-
-### `POST /auth/login`
-
-Authentifier un utilisateur et ouvrir une session. Corps de la requête :
-
-| Paramètre | Type | Description |
-| --- | --- | --- |
-| `identifier` | Chaîne | Adresse courriel ou nom d'utilisateur |
-| `password` | Chaîne | Mot de passe du compte |
-
-- Réponse `200` : `token`, `expiresAt`, `user`.
-- Réponse `401` : `INVALID_CREDENTIALS`, que le compte existe ou non.
-
-Exemple de requête :
+Exemple de connexion, dont le jeton sert ensuite aux routes de Core :
 
 ```sh
-curl -X POST 'http://localhost:3001/auth/login' \
-  -H 'Content-Type: application/json' \
-  -d '{"identifier":"ash@example.com","password":"<MOT_DE_PASSE>"}'
+curl -X POST 'http://localhost:3001/auth/login'   -H 'Content-Type: application/json'   -d '{"identifier":"ash@example.com","password":"<MOT_DE_PASSE>"}'
 ```
-
-Exemple de réponse `200` (valeurs fictives ; le jeton réel est opaque) :
-
-```json
-{
-  "token": "<JETON_DE_SESSION>",
-  "expiresAt": "2027-01-30T12:00:00.000Z",
-  "user": {
-    "id": "3f6c2a8e-7d4b-4e7a-9a51-2c0b8f1d6e93",
-    "username": "Ash_Ketchum",
-    "role": "user"
-  }
-}
-```
-
-### `POST /auth/refresh`
-
-Renouveler une session.
-
-| Paramètre | Emplacement | Description |
-| --- | --- | --- |
-| `Authorization: Bearer <token>` | En-tête | Jeton de session |
-
-- Réponse `200` : `expiresAt`.
-- Réponse `401` : `UNAUTHORIZED`.
-
-Exemple de requête :
-
-```sh
-curl -X POST 'http://localhost:3001/auth/refresh' \
-  -H "Authorization: Bearer $SESSION_TOKEN"
-```
-
-Exemple de réponse `200` :
-
-```json
-{"expiresAt":"2027-02-02T09:30:00.000Z"}
-```
-
-### `POST /auth/logout`
-
-Fermer une session.
-
-| Paramètre | Emplacement | Description |
-| --- | --- | --- |
-| `Authorization: Bearer <token>` | En-tête | Jeton de session |
-
-- Réponse `204`.
-
-Exemple de requête :
-
-```sh
-curl -i -X POST 'http://localhost:3001/auth/logout' \
-  -H "Authorization: Bearer $SESSION_TOKEN"
-```
-
-Une réponse `204` ne contient pas de corps.
-
-Les erreurs Auth contiennent `statusCode`, `code` et `message`, ainsi que
-`errors` pour les réponses `400` et `409`. Pour le contrat détaillé et les
-règles de validation, consulter `docs/api/auth.md` dans le dépôt Auth.
