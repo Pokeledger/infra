@@ -24,10 +24,14 @@ REVOKE ALL ON SCHEMA auth FROM PUBLIC;
 --   GRANT SELECT ON auth.sessions TO core_svc;
 GRANT USAGE ON SCHEMA auth TO core_svc;
 
--- catalog-sync : lit/écrit catalog
-GRANT USAGE ON SCHEMA catalog TO catalog_sync_svc;
+-- catalog-sync : crée ses tables et lit/écrit celles de Core dans catalog
+GRANT USAGE, CREATE ON SCHEMA catalog TO catalog_sync_svc;
 ALTER DEFAULT PRIVILEGES FOR ROLE core_svc IN SCHEMA catalog
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO catalog_sync_svc;
 ALTER DEFAULT PRIVILEGES FOR ROLE core_svc IN SCHEMA catalog
   GRANT USAGE, SELECT ON SEQUENCES TO catalog_sync_svc;
+
+-- Core peut lire les tables créées par catalog-sync
+ALTER DEFAULT PRIVILEGES FOR ROLE catalog_sync_svc IN SCHEMA catalog
+  GRANT SELECT ON TABLES TO core_svc;
 SQL
