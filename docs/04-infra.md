@@ -14,7 +14,7 @@ compose, env, ports, scripts ou rôles.
 | `.env`                                                  | Config locale (**ignoré par git**)                                        |
 | [repos.txt](../repos.txt)                               | `nom url branche` des services à cloner                                   |
 | [scripts/sync-repos.sh](../scripts/sync-repos.sh)       | Clone ou met à jour chaque repo dans `services/` ; **ignore** (avertissement) un repo absent, inaccessible ou vide ; ne touche pas à un clone modifié |
-| [start-all.sh](../start-all.sh) | Active les profils compose des services dont le repo a un `Dockerfile`, puis `up --build -d` ; `--flush` appelle `flush-repos.sh` |
+| [start-all.sh](../start-all.sh) | Active les profils compose des services dont le repo a un `Dockerfile`, puis `up --build -d` ; `--flush` appelle `flush-repos.sh` ; `--no-front` saute le frontend (variable `NO_FRONT=1` lue par `sync-repos.sh`) |
 | [scripts/flush-repos.sh](../scripts/flush-repos.sh) | Supprime les clones de `services/` **sans** modification ni commit non poussé |
 | [postgres/init/01-init.sh](../postgres/init/01-init.sh) | Crée rôles et schémas (1re création du volume uniquement)                 |
 | `services/`                                             | Repos clonés (**ignoré par git**)                                         |
@@ -33,6 +33,10 @@ compose, env, ports, scripts ou rôles.
 | auth         | `./services/pokeledger-auth`         | `${AUTH_PORT:-3001}` → 3000     | `auth`    | postgres                  | ❌ aucun          |
 | catalog-sync | `./services/pokeledger-catalog-sync` | **aucun**                       | `workers` | postgres, redis           | ❌ aucun          |
 
+
+**Frontend (hors Docker)** : `pokeledger-frontend` (app Android, Kotlin/Compose) figure dans `repos.txt` pour être cloné dans `./services/`,
+mais il n'a ni `Dockerfile`, ni bloc dans `docker-compose.yml`, ni port. `./start-all.sh` le clone mais ne le démarre jamais (message d'information à chaque lancement) : comportement attendu.
+L'app se compile et se lance avec Android Studio, pas avec Docker. `--no-front` évite le clone.
 
 Chaque service d'application reçoit seulement les variables dont il a besoin
 (`DATABASE_URL` avec **son** rôle, `REDIS_URL`).
@@ -67,7 +71,12 @@ Points d'attention opérationnels :
 - `REVOKE ALL ON SCHEMA public FROM PUBLIC` : aucun service n'écrit dans `public`.
 Prisma stocke sa table `_prisma_migrations` dans le schéma de sa connexion : **à valider**
 avec les équipes de service (schéma cible des migrations, `multiSchema`).
-- `core_svc` crée les tables de `catalog/collection/goals/history` ⇒ **ses migrations s'exécutent avec** `core_svc`.
+- Le schéma `catalog` appartient à `core_svc`. `catalog_sync_svc` a `USAGE` et `CREATE`
+  sur ce schéma : il peut y créer les objets du catalogue, dont les tables, qui lui appartiennent.
+  PostgreSQL ne permet pas de limiter `CREATE` aux seules tables.
+- Les tables créées par `catalog_sync_svc` donnent automatiquement `SELECT` à `core_svc`
+  (pas de droit d'écriture). Les tables Core des schémas `collection/goals/history`, et ses
+  propres tables de `catalog`, restent créées par les migrations exécutées avec `core_svc`.
 - Auth gère seul son schéma `auth` (migrations avec `auth_svc`). Exception : `core_svc` a `USAGE` sur `auth` et `SELECT` sur `auth.sessions` seulement (ajouté par la migration d'Auth).
 - Créer un nouveau schéma/rôle ⇒ modifier `01-init.sh`, la matrice d'accès, `.env.example`, le compose, et ce document.
 
@@ -78,6 +87,7 @@ avec les équipes de service (schéma cible des migrations, `multiSchema`).
 ```bash
 ./start-all.sh                       # démarre tout ce dont le repo a un Dockerfile (postgres, redis + services prêts)
 ./start-all.sh --flush               # idem + supprime ensuite les clones propres de services/
+./start-all.sh --no-front            # idem, sans cloner ni démarrer pokeledger-frontend
 ./status.sh                       # état de tous les services (tous profils)
 ./logs.sh                     # suivre
 docker compose ps             # états + health
@@ -105,9 +115,10 @@ docker compose config -q      # valider le YAML
 | Symptôme                                         | Cause probable                                 | Action                                                           |
 | ------------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------- |
 | `./start-all.sh` échoue au clonage                      | Pas de clé SSH Bitbucket / branche inexistante | Vérifier `ssh -T git@bitbucket.org`, la branche dans `repos.txt` |
+| Message « app Android, non démarrée par Docker » pour `pokeledger-frontend` | Normal : app Android, pas un service Docker | Rien à faire |
 | `build` : `services/…` introuvable               | `sync` non exécuté / clone échoué              | `./scripts/sync-repos.sh`                                                      |
 | Rôle ou schéma manquant / mot de passe refusé    | Volume créé avant la modif d'init              | `./reset-all.sh`                                                     |
-| `permission denied for schema/table` côté worker | Table non créée par `core_svc`                 | Rejouer les migrations avec `core_svc`                           |
+| `permission denied for schema/table` côté worker | Volume initialisé avant l'ajout du droit `CREATE` ou table hors `catalog` | Appliquer les permissions de `01-init.sh` manuellement, ou recréer le volume après sauvegarde |
 | Port déjà utilisé                                | Conflit local                                  | Changer `*_PORT` dans `.env`                                     |
 | Init SQL en erreur                               | Apostrophe dans un mot de passe                | Retirer l'apostrophe, `./reset-all.sh`                               |
 
@@ -120,7 +131,7 @@ docker compose config -q      # valider le YAML
 | #   | Constat                                                                                                                                       | Impact                            | Piste                                                                     |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------- |
 | 1   | **Validé le 2026-10-31** : `./start-all.sh` clone, construit et démarre Postgres, Redis et core-api ; schémas, rôles et isolation de `auth` vérifiés | –                                 | Auth et catalog-sync restent à tester (repos pas encore créés sur Bitbucket) |
-| 2   | `core-api` suit la branche `feature/docker`                                                                                                   | Fragile                           | Passer à `develop` une fois mergé                                         |
+| 2   | ~~`core-api` suit la branche `feature/docker`~~ **Réglé** : `repos.txt` suit `develop` (PR Docker de core-api #8 fusionnée) | –                                 | –                                                                         |
 | 3   | `.env` identique à `.env.example` (valeurs d'exemple)                                                                                         | Secrets faibles                   | Régénérer mots de passe                                   |
 | 4   | Healthcheck seulement sur core-api (`/health/live`)                                                                                           | Auth et catalog-sync à ajouter    | Exposer `/health` dans chaque service                                     |
 | 5   | ~~Pas de cible pour les profils~~ **Réglé** : `./start-all.sh` active seul les profils des repos prêts                                                                                                          | –         | –                                                       |
@@ -129,5 +140,3 @@ docker compose config -q      # valider le YAML
 | 8   | Variables Cardex / courriel absentes                                                                                                          | Services futurs                   | Voir « À venir »                                                          |
 | 9   | `./reset-all.sh` ne redémarre pas la stack                                                                                                        | –                                 | Documenté ; enchaîner avec `./start-all.sh`                                      |
 | 10  | Redis sans mot de passe, ports Postgres/Redis exposés sur l'hôte                                                                              | Acceptable en dev local seulement | Ne pas déployer tel quel                                                  |
-
-

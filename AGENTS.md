@@ -36,8 +36,8 @@ Ne fait pas : code NestJS / Android, migrations applicatives, logique métier.
 4. Les mots de passe `*_DB_PASSWORD` sont injectés dans du SQL entre apostrophes :
    **pas d'apostrophe** dans leurs valeurs.
 5. Respecter l'**ownership des schémas** : `auth` → `auth_svc` seul ; `catalog`, `collection`,
-   `goals`, `history` → `core_svc` (propriétaire, donc **c'est lui qui lance les migrations**,
-   sinon les `DEFAULT PRIVILEGES` pour les workers ne s'appliquent pas).
+   `goals`, `history` → `core_svc`. Core lance ses migrations ; `catalog_sync_svc` peut créer
+   ses propres tables dans `catalog` et accorde automatiquement `SELECT` à Core.
 6. **Pas de FK SQL cross-schéma vers `auth.users`** ; `user_id` = UUID de la session (`auth.sessions.user_id`). Core ne lit que `auth.sessions` (lecture seule).
 7. **catalog-sync jamais exposé** (pas de `ports:`). Import/export = module de Core, **pas** de service séparé.
    **Core ne parle jamais à Cardex** : tout (lots et vérifications) passe par catalog-sync (`RM-CAT-14`).
@@ -53,6 +53,7 @@ Ne fait pas : code NestJS / Android, migrations applicatives, logique métier.
 ```bash
 ./start-all.sh             # .env (si absent) + sync repos + démarre les services dont le repo a un Dockerfile
 ./start-all.sh --flush     # idem + supprime les clones inutiles (jamais ceux avec modifs/commits non poussés)
+./start-all.sh --no-front  # idem, sans cloner ni démarrer pokeledger-frontend (app Android, pas un service Docker)
 ./scripts/flush-repos.sh   # supprime seulement les clones propres
 ./status.sh                # état de tous les services
 ./stop-all.sh              # stop, garde les données

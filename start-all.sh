@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# Usage : ./start-all.sh [--flush]
+# Usage : ./start-all.sh [--flush] [--no-front]
 #   (sans option)  démarre tous les services dont le repo est prêt (Dockerfile présent)
 #   --flush        après le build, supprime les clones de services/ devenus inutiles
+#   --no-front     ne clone pas et ne démarre pas pokeledger-frontend (le reste démarre normalement)
 set -euo pipefail
 cd "$(dirname "$0")"
 
 flush=0
+no_front=0
 for arg in "$@"; do
   case "$arg" in
     --flush) flush=1 ;;
-    -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
+    --no-front) no_front=1 ;;
+    -h|--help) sed -n '2,5p' "$0"; exit 0 ;;
     *) echo "Option inconnue : $arg (voir --help)" >&2; exit 2 ;;
   esac
 done
@@ -19,7 +22,8 @@ if [[ ! -f .env ]]; then
   echo "→ .env créé depuis .env.example (pensez à changer les secrets)"
 fi
 
-./scripts/sync-repos.sh
+# NO_FRONT=1 : sync-repos.sh saute pokeledger-frontend
+NO_FRONT="$no_front" ./scripts/sync-repos.sh
 
 if [[ ! -f services/pokeledger-core-api/Dockerfile ]]; then
   echo "✗ pokeledger-core-api absent ou sans Dockerfile : démarrage impossible." >&2
@@ -36,6 +40,12 @@ add() { # add <profil-compose> <repo>
 }
 add auth pokeledger-auth
 add workers pokeledger-catalog-sync
+# Le frontend (app Android) n'est pas un service Docker : jamais de `add`, seulement un message.
+if [[ "$no_front" == "1" ]]; then
+  echo "– pokeledger-frontend ignoré (--no-front)"
+else
+  echo "– pokeledger-frontend : app Android, non démarrée par Docker"
+fi
 
 # ${profiles[@]+...} : tableau vide sans erreur (bash 3.2 de macOS)
 docker compose ${profiles[@]+"${profiles[@]}"} up --build -d
