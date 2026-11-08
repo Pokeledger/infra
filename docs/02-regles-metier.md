@@ -102,6 +102,8 @@ Origine : Q# = réponse client ([05](05-decisions-client.md)) ; EF/EN = exigence
 | RM-BND-06 | Tris automatiques par **numérotation** ou **lignée d'évolution** ; **repli déterministe** si la donnée de lignée manque ; couverture indiquée à l'utilisateur. | ✅ Q9 |
 | RM-BND-07 | Une carte **non possédée** n'entre **pas** dans un classeur de stock (quantité 0 interdite) : elle se suit dans la **wishlist**. | ✅ Q16 |
 | RM-BND-08 | Créer/renommer/supprimer/trier un classeur ne modifie **jamais** les quantités possédées. | ✅ |
+| RM-BND-09 | **L'inventaire est le classeur par défaut, virtuel.** « Mon inventaire » existe toujours pour tout compte, n'a **aucune ligne** dans `binders`, ne peut être ni renommé ni supprimé, et liste **toutes** les possessions (`items`). Les classeurs créés par l'utilisateur ont leur propre table (`binders`, `binder_cards`). | ✅ 2026-11-08 |
+| RM-BND-10 | **La quantité n'existe qu'à un seul endroit : `items`, une ligne par carte ET par finition** (ex. 3 normal + 2 holo = 2 lignes ; une quantité ne mélange jamais deux finitions). `binder_cards` ne porte **aucune quantité** (seulement le lien vers la possession et la `position`). Pas d'état physique ni de quantité par classeur : une possession dans deux classeurs garde une seule quantité (scénario S4). | ✅ 2026-11-08 |
 
 ## RM-GOL — Objectifs et wishlist (EF07, Q8, Q16, Q19–Q21)
 

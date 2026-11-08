@@ -53,6 +53,8 @@ Quand un point est tranché : le retirer d'ici, l'écrire dans [02](02-regles-me
 | B9 | Q26 « seulement cartes et quantités » | Dossier : + **finitions** | Cartes + quantités + finitions |
 | B10 | Plan Jira dit 44/41/40/43 h, capacité 40 h | Dépassements de 4, 1, 3 h | À rééquilibrer ([06](06-backlog-et-livraison.md)) |
 | B11 | Repos `core-api` cloné depuis `feature/docker` | Workflow : `develop` / `main` | Basculer sur `develop` quand mergé |
+| B12 | Schéma `PlanBdv2` (PDF) : quantité dans `CartableCarte`, `EtatCarte` (état physique), table `Utilisateur` (mot de passe, courriel), `Wishlist` séparée d'`Objectif` | Doc : quantité **unique** dans `items` (RM-BND-10), **pas d'état physique** (RM-INV-04), comptes dans **Auth** seul, wishlist = objectifs (RM-GOL-01) | ✅ **TRANCHÉ 2026-11-08 : suivre la doc** (inventaire = classeur par défaut virtuel, RM-BND-09). **À corriger : le PDF** |
+| B13 | Branche `feature/ajout-carte-cartable` (core-api, PR n°19) : 4 finitions (`normal`, `holographique`, `reverse-holo`, `full-holo`), quantité dans `BinderCard`, états dans `CardState`, `userId` dans l'URL, routes de cartes sans contrôle du propriétaire | Doc : **3 finitions** `normal/holo/reverse` (B2, RM-INV-03), quantité dans `items`, `user_id` venu de la session (RM-SEC-02) | ✅ **TRANCHÉ 2026-11-08 : suivre la doc.** **À corriger dans la PR n°19**, y compris `AGENTS.md` de Core |
 
 Légende : B1–B3 et B5 ont un impact direct sur le **modèle de données (T01)** —
 à trancher **avant** les migrations.
