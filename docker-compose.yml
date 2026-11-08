@@ -64,6 +64,19 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
+  # Migrations du catalogue : s'exécutent une fois (rôle core_svc), puis le worker démarre.
+  # Le rôle du worker (catalog_sync_svc) n'a jamais le mot de passe de migration.
+  catalog-migrate:
+    profiles: [workers]
+    build:
+      context: ./services/pokeledger-catalog-sync
+      target: migrate
+    environment:
+      CATALOG_MIGRATION_DATABASE_URL: postgresql://core_svc:${CORE_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=catalog
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
   catalog-sync:
     profiles: [workers]
     build: ./services/pokeledger-catalog-sync
@@ -75,6 +88,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      catalog-migrate: { condition: service_completed_successfully }
 
 volumes:
   pgdata:
