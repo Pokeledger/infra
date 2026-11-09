@@ -5,12 +5,14 @@ distincts : les routes d'inscription et de connexion relèvent d'Auth, pas de
 Core.
 
 États utilisés : **disponible** (implémentée), **temporaire** (développement
-uniquement), **proposition** ou **prévue** (non implémentée, contrat à confirmer), **en revue** (code dans une branche non fusionnée).
+uniquement), **proposition** ou **prévue** (non implémentée, contrat à confirmer).
 
-L'authentification prévue des routes métier utilise un jeton de session opaque
-fourni par Auth dans l'en-tête `Authorization: Bearer <jeton>`, et non un JWT.
-Core devra vérifier cette session en base ; cette protection n'est pas encore
-implémentée.
+L'authentification des routes métier de Core (inventaire, classeurs) utilise un
+jeton de session opaque fourni par Auth dans l'en-tête
+`Authorization: Bearer <jeton>`, et non un JWT. En production, Core vérifie cette
+session en lecture seule dans `auth.sessions` ; sans jeton valide, la réponse est
+`401 UNAUTHORIZED`. Hors production, un faux fournisseur de sessions sert au
+développement (voir le README de Core).
 
 Les exemples utilisent les ports locaux par défaut de Core (`3000`) et d'Auth
 (`3001`). Remplacez les valeurs entre `<...>` par vos propres données de
@@ -43,10 +45,9 @@ curl 'http://localhost:3000/health/live'
 ### `GET /cards` — temporaire
 
 Liste les identifiants des cartes du catalogue local, sans appel direct à
-Cardex. La route est **non protégée** : la vérification des sessions n'est pas
-encore implémentée. Elle ne doit pas être exposée en production.
-Un jeton de session Bearer est prévu pour la future route protégée ; la route
-temporaire actuelle ne le vérifie pas et ne l'exige pas.
+Cardex. La route est **non protégée** : elle n'utilise pas la session (contrairement
+à l'inventaire et aux classeurs). Elle est réservée au développement et ne doit pas
+être exposée en production. Elle ne vérifie pas le jeton Bearer et ne l'exige pas.
 
 Elle est activée uniquement lorsque `NODE_ENV=development` **et**
 `ENABLE_UNPROTECTED_CARDS_ROUTE=true`. Sinon, elle répond `404`. Elle nécessite
@@ -57,7 +58,7 @@ Paramètres et en-tête prévus :
 
 | Paramètre | Emplacement | Description |
 | --- | --- | --- |
-| `Authorization: Bearer <jeton>` | En-tête | Authentification prévue ; non vérifiée par la route temporaire |
+| `Authorization: Bearer <jeton>` | En-tête | Ignoré par cette route temporaire |
 | `name` | Requête | Nom de la carte (facultatif) |
 | `setId` | Requête | Identifiant du set (facultatif) |
 | `rarity` | Requête | Rareté (facultatif) |
@@ -104,7 +105,7 @@ L'identifiant, le nom et le set correspondent aux données de
 [Cardex](https://cardex-api.dev/api/cards/swsh3-136), mais cette réponse reste
 celle de Core : elle ne contient que l'identifiant.
 
-Exemple avec l'en-tête prévu pour la future route protégée :
+Exemple avec un en-tête Bearer (ignoré par cette route temporaire) :
 
 ```sh
 curl 'http://localhost:3000/cards?name=Pikachu&type=Lightning' \
@@ -156,108 +157,49 @@ réponse actuelle ou un contrat confirmé de Core :
 Les champs et le format exposés par Core restent à définir. Core lira son
 catalogue local et n'appellera pas Cardex directement.
 
-## Routes Core — classeurs (proposition)
+## Routes Core — inventaire et classeurs (disponibles)
 
-Un classeur (*binder*) est un regroupement virtuel de cartes associé à un
-utilisateur. Un utilisateur peut avoir plusieurs classeurs. Ils ne modifient
-pas les quantités de cartes dans l'inventaire.
+Toutes ces routes exigent `Authorization: Bearer <jeton>` (`401` sinon). L'utilisateur
+n'apparaît jamais dans l'URL ni dans le corps : Core le prend dans la session. La
+ressource d'un autre utilisateur répond `404`. Le contrat complet (corps, filtres,
+exemples) est dans `docs/api-inventaire.md` du dépôt Core ; il fait foi.
 
-Toutes les routes ci-dessous sont des **propositions**, non implémentées. Leurs
-contrats restent à confirmer. L'utilisateur n'apparaît jamais dans l'URL : Core
-le déduit de la session (jeton Bearer). Pour chaque route portant un
-`binderId`, Core vérifie que le classeur appartient à l'utilisateur de la
-session. La vérification des sessions n'est pas encore implémentée dans Core.
-Les données de carte de l'extrait Cardex ci-dessus peuvent servir de référence,
-mais elles ne définissent ni la structure des réponses de classeur ni les
-identifiants de leurs associations.
-
-### `GET /binders` — proposition
-
-Retourner la liste des classeurs de l'utilisateur de la session.
-
-| Paramètre | Emplacement | Description |
-| --- | --- | --- |
-| `name` | Requête | Filtre sur le nom du classeur (facultatif, chaîne non vide) |
-| `Authorization: Bearer <jeton>` | En-tête | Jeton de session prévu |
-
-- Un paramètre inconnu ou une valeur vide donne `400` (comportement de la branche `feature/ajout-carte-cartable`).
-- Pagination et corps de réponse : à définir.
-
-Exemple de requête prévu (route non implémentée) :
-
-```sh
-curl 'http://localhost:3000/binders'   -H "Authorization: Bearer $SESSION_TOKEN"
-```
-
-### `GET /binders/:binderId/cards` — proposition
-
-Retourner les cartes d'un classeur de l'utilisateur de la session.
-
-| Paramètre | Emplacement | Description |
-| --- | --- | --- |
-| `binderId` | Chemin | Identifiant du classeur |
-| `name` | Requête | Filtre sur le nom de la carte (facultatif, chaîne non vide) |
-| `state` | Requête | `normal`, `holographique`, `reverse-holo` ou `full-holo` (facultatif) |
-| `scanned` | Requête | `true` ou `false` (facultatif) |
-| `Authorization: Bearer <jeton>` | En-tête | Jeton de session prévu |
-
-- Un paramètre inconnu ou invalide donne `400` (branche `feature/ajout-carte-cartable`).
-- Pagination et corps de réponse : à définir.
-
-Exemple de requête prévu (route non implémentée ; identifiant fictif) :
-
-```sh
-curl 'http://localhost:3000/binders/<BINDER_ID>/cards'   -H "Authorization: Bearer $SESSION_TOKEN"
-```
-
-### `GET /binders/:binderId/cards/:binderCardId` — proposition
-
-Retourner une carte d'un classeur selon son identifiant dans ce classeur.
-
-| Paramètre | Emplacement | Description |
-| --- | --- | --- |
-| `binderId` | Chemin | Identifiant du classeur |
-| `binderCardId` | Chemin | Identifiant de la carte dans le classeur |
-| `Authorization: Bearer <jeton>` | En-tête | Jeton de session prévu |
-
-- Réponses et erreurs : à définir.
-
-Exemple de requête prévu (route non implémentée ; identifiants fictifs) :
-
-```sh
-curl 'http://localhost:3000/binders/<BINDER_ID>/cards/<BINDER_CARD_ID>'   -H "Authorization: Bearer $SESSION_TOKEN"
-```
-
-### Autres routes de classeur — propositions
-
-Ces routes existent dans la branche `feature/ajout-carte-cartable` de Core
-(non fusionnée dans `develop`), mais avec un `userId` dans l'URL et un chemin
-`binder/` au singulier. La cible documentée ici est la forme sans `userId`, avec
-`/binders` au pluriel et l'utilisateur pris dans la session. Corps, réponses et
-erreurs : à définir.
+L'**inventaire** est le classeur par défaut, virtuel (RM-BND-09) : il n'a aucune ligne
+dans `binders`. La quantité n'existe que dans `items`, une ligne par carte **et** par
+finition (RM-BND-10) ; un classeur ne fait que pointer vers une possession et fixer sa
+position, sans quantité.
 
 | Route | Rôle |
 | --- | --- |
-| `GET /binders/:binderId` | Consulter un classeur |
+| `POST /collection/items` | Ajouter une carte à l'inventaire (`cardId`, `finish`, `quantity`, `scanned` facultatif) ; la quantité s'additionne si la carte et la finition existent déjà |
+| `POST /collection/items/local` | Créer une carte locale (hors catalogue) et l'ajouter (`name`, `number`, `setId`, `finish`, `quantity`) ; refusée (`409`) si catalog-sync trouve la carte |
+| `GET /collection/items` | Inventaire paginé, avec les doubles (`quantité - 1`, par carte et finition) ; filtres `name`, `setId`, `supertype`, `rarity`, `number`, `pokedex`, `secret`, `finish`, `minQuantity`, `doublesOnly`, tri `sort`/`order`, pagination `page`/`pageSize` |
+| `PATCH /collection/items/:id` | Modifier la quantité ou la finition ; une finition déjà présente est fusionnée sans perte |
+| `DELETE /collection/items/:id` | Retirer la possession et ses liens aux classeurs |
+| `GET /binders` | Lister les classeurs de l'utilisateur (filtre `name`) |
 | `POST /binders` | Créer un classeur (`name`, `complete`) |
-| `PUT /binders/:binderId` | Modifier un classeur (`name`, `complete`) |
-| `DELETE /binders/:binderId` | Supprimer un classeur ; retire ses associations, jamais les possessions (RM-BND-02) |
-| `POST /binders/:binderId/cards` | Ajouter une carte du catalogue (`cardId`, `scanned`, `quantity`, `state`, `states`) |
-| `POST /binders/:binderId/manual-cards` | Ajouter une carte saisie à la main (`name`, `setName`, `number`, …) |
-| `PUT /binders/:binderId/cards/:binderCardId` | Modifier une carte du classeur (`scanned`, `quantity`) |
-| `DELETE /binders/:binderId/cards/:binderCardId` | Retirer une carte du classeur |
-| `POST /binders/:binderId/cards/:binderCardId/states` | Ajouter un état (`state`, `quantity`) |
-| `PUT /binders/:binderId/cards/:binderCardId/states/:cardStateId` | Modifier un état |
-| `DELETE /binders/:binderId/cards/:binderCardId/states/:cardStateId` | Supprimer un état |
+| `GET /binders/:binderId` | Détail d'un classeur |
+| `PUT /binders/:binderId` | Modifier un classeur |
+| `DELETE /binders/:binderId` | Supprimer le classeur et ses liens, jamais les possessions (RM-BND-02) |
+| `GET /binders/:binderId/items` | Possessions du classeur, dans l'ordre manuel |
+| `POST /binders/:binderId/items` | Lier une possession (`itemId`) à la fin du classeur, sans doublon |
+| `PUT /binders/:binderId/items/:itemId` | Changer la position (`position`) |
+| `DELETE /binders/:binderId/items/:itemId` | Retirer le lien, sans toucher à la quantité |
 
-Dans la branche, un corps contenant un champ inconnu est refusé avec `400` ;
-un classeur, une carte ou un état introuvable donne `404`, et un doublon ou un
-conflit `409`. Les corps de réponse ne sont pas figés.
+Finitions : `normal`, `holo`, `reverse` seulement (RM-INV-03). Quantité : entier supérieur
+ou égal à 1. `id`, `binderId` et `itemId` sont des entiers. Une carte retirée du catalogue
+répond `409` ; une carte absente de la base locale est vérifiée auprès de catalog-sync
+(`absent` donne `404`, `unavailable` donne `503`). Format d'erreur commun :
+`{ "statusCode": 404, "code": "NOT_FOUND", "message": "..." }`.
 
-Dans la branche, `binderId`, `binderCardId` et `cardStateId` sont des entiers ;
-`userId` est un UUID. Les routes de la branche sont protégées temporairement par
-`NODE_ENV=development` et `ENABLE_UNPROTECTED_BINDERS_ROUTE=true` (sinon `404`),
-comme `/cards` avec `ENABLE_UNPROTECTED_CARDS_ROUTE`.
+Il n'y a **pas** d'état physique de carte, ni de routes `/binders/:binderId/cards`
+(décision B13 : le schéma de la doc fait foi).
+
+Exemple (inventaire de l'utilisateur de la session) :
+
+```sh
+curl 'http://localhost:3000/collection/items'   -H "Authorization: Bearer $SESSION_TOKEN"
+```
 
 ## Routes Core — prévues par l'architecture (proposition)
 
@@ -323,9 +265,9 @@ maintenu dans `docs/api/auth.md` du dépôt Auth ; il fait foi.
 | --- | --- | --- |
 | `GET /health/live`, `GET /health/ready` | Santé du service | disponible |
 | `POST /auth/register` | Créer un compte | disponible (`develop` d'Auth) |
-| `POST /auth/login` | Ouvrir une session et obtenir un jeton opaque | en revue (branche `P2A26E1-8-connexion`) |
-| `POST /auth/refresh` | Repousser l'expiration de la session (le jeton ne change pas) | en revue (même branche) |
-| `POST /auth/logout` | Fermer la session | en revue (même branche) |
+| `POST /auth/login` | Ouvrir une session et obtenir un jeton opaque | disponible (`develop` d'Auth) |
+| `POST /auth/refresh` | Repousser l'expiration de la session (le jeton ne change pas) | disponible |
+| `POST /auth/logout` | Fermer la session | disponible |
 | `POST /auth/forgot` | Demander la réinitialisation du mot de passe (réponse neutre, sans révéler si le compte existe ; RM-ACC-08, RM-ACC-09) | prévue |
 | `POST /auth/reset` | Confirmer avec le secret et le nouveau mot de passe ; coupe les sessions existantes (RM-ACC-09, RM-ACC-10) | prévue |
 

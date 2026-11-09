@@ -94,7 +94,7 @@ créées par Core, les privilèges par défaut accordent à catalog-sync lecture
 
 | Besoin | Règle | Détail |
 |---|---|---|
-| Possession unique | RM-INV-01/02 | `UNIQUE(user_id, card_id, finish)` + `CHECK(quantity ≥ 1)` |
+| Possession unique | RM-INV-01/02 | `UNIQUE("userId", "cardId", finish)` + `CHECK(quantity ≥ 1)` |
 | Finitions | RM-INV-03 | enum `normal \| holo \| reverse` (**pas** `promo`) |
 | Identités d'une carte | RM-CAT-03 | colonnes distinctes : `provider_id`, `collection_number`, `pokedex_numbers` (**tableau**), set, rareté, `is_secret` |
 | Carte retirée de Cardex | RM-CAT-15 | `status` (actif/retiré) ; **jamais de suppression** |
@@ -104,7 +104,7 @@ créées par Core, les privilèges par défaut accordent à catalog-sync lecture
 | Rôle admin | RM-ACC-15 | `auth.users.role` (`user` \| `admin`) |
 | Ordre des classeurs | RM-BND-05 | `position` dans `binder_cards` |
 | Inventaire = classeur par défaut | RM-BND-09 | **virtuel** : pas de ligne dans `binders` ; l'API lit `collection.items` du compte |
-| Quantité unique | RM-BND-10 | `quantity` **seulement** dans `items` (**une ligne par carte et par finition**, `UNIQUE(user_id, card_id, finish)`) ; `binder_cards` = lien + `position`, **sans** quantité ni état physique |
+| Quantité unique | RM-BND-10 | `quantity` **seulement** dans `items` (**une ligne par carte et par finition**, `UNIQUE("userId", "cardId", finish)`) ; `binder_cards` = lien + `position`, **sans** quantité ni état physique |
 | Objectifs | RM-GOL-03 | `target_quantity ≥ 1`, `priority` enum `high \| medium \| low` |
 | Import idempotent | RM-IMX-06 | `history.import_batches` : clé d'idempotence, statut, bilan |
 | Mot de passe oublié | RM-ACC-09 | secrets hachés, expirants, usage unique |
