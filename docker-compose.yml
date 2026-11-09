@@ -109,7 +109,7 @@ services:
       REDIS_URL: redis://redis:6379
       CARDEX_BASE_URL: ${CARDEX_BASE_URL:-https://cardex-api.dev}
       CARDEX_API_KEY: ${CARDEX_API_KEY:-}
-      CARDEX_SECRET_RARITIES: ${CARDEX_SECRET_RARITIES:-}
+      CARDEX_EXTRA_SECRET_RARITIES: ${CARDEX_EXTRA_SECRET_RARITIES:-}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
