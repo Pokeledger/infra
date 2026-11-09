@@ -55,7 +55,7 @@ Les services écoutent sur `PORT=3000` **dans** le conteneur ; seul le port hôt
 | `CORE_DB_PASSWORD`                                      | Rôle `core_svc`                                                            | idem                                                                           |
 | `CATALOG_SYNC_DB_PASSWORD`                              | Rôle `catalog_sync_svc`                                                    | idem                                                                           |
 | `CARDEX_BASE_URL`, `CARDEX_API_KEY`                     | API catalogue — **catalog-sync seulement** (Core ne parle jamais à Cardex) | Clé reçue par courriel via `POST /api/keys/register` ; **ne jamais committer** |
-| `CARDEX_SECRET_RARITIES`                                | Raretés « secrètes » (RM-CAT-05), séparées par des virgules — **catalog-sync seulement** | **À valider par l'équipe** ; vide = `is_secret` inconnu. Une synchro **complète** est nécessaire après un changement (la synchro incrémentale ignore les sets inchangés) |
+| `CARDEX_SECRET_RARITIES`                                | **Facultatif** : remplace la liste fixe des raretés « secrètes » (RM-CAT-05) — **catalog-sync seulement** | Laisser vide en usage normal (liste dans `secret-rarities.ts` de catalog-sync). Une synchro **complète** est nécessaire après un changement (la synchro incrémentale ignore les sets inchangés) |
 | `POSTGRES_PORT`, `ADMINER_PORT`, `REDIS_PORT`, `CORE_PORT`, `AUTH_PORT` | Ports hôte | Changer si conflit local ; Adminer est lié à `127.0.0.1` |
 
 

@@ -225,7 +225,7 @@ chaque repo. Responsables : Logan Archambault Vallée et Galilée Wandji.
 | ID carte | `swsh3-136`, `base2-51` (set + numéro) | Utiliser comme `provider_id` (texte opaque) |
 | Numéro Pokédex | `nationalPokedexNumbers` : **tableau** (`[133]`, `[]` pour Dresseur) — **détail seulement** | Stocker un tableau ; 1 appel détail/carte à la sync |
 | Lignée | `evolvesFrom` (nom, ex. `"Sentret"`) — détail seulement | Tri par lignée possible quand présent (RM-BND-06) |
-| Secrète | **Aucun drapeau.** `total` d'un set **inclut** les secrètes. Raretés vues : `Rare Secret` (SWSH), `Special Illustration Rare`, `Hyper Rare` (SV) | Classer par **rareté** (liste configurable) — **à valider** |
+| Secrète | **Aucun drapeau.** `total` d'un set **inclut** les secrètes. Raretés vues : `Rare Secret` (SWSH), `Special Illustration Rare`, `Hyper Rare` (SV) | Classer par **rareté** : liste **fixe dans catalog-sync** (`rare secret`, `rare rainbow`, `illustration rare`, `special illustration rare`, `ultra rare`, `hyper rare`, `rare shining`), établie le 2026-11-09 sur les données Cardex comparées à la taille officielle des sets (TCGdex) ; ne jamais déduire « secrète » du mot « rare » ; raretés sans preuve suffisante (`mega hyper rare`, `shiny rare`…) à vérifier |
 | Finitions | `hasHolo / hasNormal / hasReverse` = **null** dans nos échantillons ; les clés de `tcgplayerPricingDetail` (`normal`, `reverseHolofoil`, `1stEdition`) donnent un indice | **Déduire** des clés de prix si présentes, sinon proposer les 3 |
 | Carte absente | `GET /api/cards/{id}` → **404** | Verdict `absent` clair |
 | Filtres liste | `name, setId, rarity, supertype, type` seulement | Recherche Pokédex/numéro **sur notre base locale** |
