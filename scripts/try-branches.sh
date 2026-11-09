@@ -50,6 +50,9 @@ cleanup() {
   if [[ "$keep" == "1" ]]; then
     echo
     echo "Pile gardée. Core : http://localhost:$CORE_PORT_TRY  Auth : http://localhost:$AUTH_PORT_TRY"
+    if [[ -n "${CARDEX_API_KEY:-}" ]]; then
+      echo "⚠ La clé Cardex reste lisible dans '$copy/.env' jusqu'au nettoyage."
+    fi
     echo "Nettoyer : (cd '$copy' && COMPOSE_PROJECT_NAME=$PROJECT docker compose --profile '*' down -v) && rm -rf '$work'"
     return
   fi
@@ -86,7 +89,7 @@ set_env POSTGRES_PORT 15432
 set_env REDIS_PORT 16379
 set_env ADMINER_PORT 18080
 # Clé Cardex facultative, lue dans l'environnement de l'appelant : écrite seulement dans le .env jetable
-# de la copie (supprimé avec elle), jamais affichée ni committée.
+# de la copie (supprimé avec elle sauf avec --keep : la clé reste alors lisible dans ce .env tant que la copie existe), jamais affichée ni committée.
 if [[ -n "${CARDEX_API_KEY:-}" ]]; then
   set_env CARDEX_API_KEY "$CARDEX_API_KEY"
   echo "→ clé Cardex transmise à la pile de test (non affichée)"

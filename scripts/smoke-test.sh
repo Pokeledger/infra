@@ -42,14 +42,17 @@ need() {
   fi
 }
 
-first_id() { printf '%s' "$BODY" | sed -n -E 's/^\{"id":([0-9]+).*/\1/p'; }
+# Premier "id" numérique du corps, que le JSON soit compact ou indenté.
+first_id() { printf '%s' "$BODY" | grep -oE '"id": *[0-9]+' | head -n 1 | grep -oE '[0-9]+'; }
 
 call "$CORE/collection/items";                                                            check "Core refuse une requête sans jeton" 401
 
 user="smoke$(date +%s)"
+# Mot de passe de test : envoyé par l'entrée standard (-d @-), donc absent de la liste des processus.
+password="Motdepasse-Test-42"
 call -X POST "$AUTH/auth/register" -H "$JSON" \
-  -d "{\"username\":\"$user\",\"email\":\"$user@example.com\",\"password\":\"Motdepasse-Test-42\"}"; check "Inscription" 201
-call -X POST "$AUTH/auth/login" -H "$JSON" -d "{\"identifier\":\"$user\",\"password\":\"Motdepasse-Test-42\"}"; check "Connexion" 200
+  -d @- <<<"{\"username\":\"$user\",\"email\":\"$user@example.com\",\"password\":\"$password\"}"; check "Inscription" 201
+call -X POST "$AUTH/auth/login" -H "$JSON" -d @- <<<"{\"identifier\":\"$user\",\"password\":\"$password\"}"; check "Connexion" 200
 token=$(printf '%s' "$BODY" | sed -n -E 's/.*"token":"([^"]+)".*/\1/p')
 need "Jeton de connexion" "$token"
 AUTHZ="Authorization: Bearer $token"
