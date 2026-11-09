@@ -4,6 +4,7 @@
 #   ex. : ./scripts/try-branches.sh core-api=fix/core-session catalog-sync=fix/catalog-integration
 #   Un service sans branche indiquée reste sur celle de repos.txt (develop).
 #   --keep : garde la pile allumée après le test (le chemin et la commande de nettoyage sont affichés).
+#   CARDEX_API_KEY=... ./scripts/try-branches.sh ... : transmet une clé Cardex à la pile (synchro complète possible).
 # Isolation : copie jetable de l'infra, autre nom de projet Docker (donc autre volume de base),
 # autres ports (3000x, 5432x...). Ta pile habituelle, ses données et tes clones services/ ne sont
 # jamais touchés, et elle peut même rester allumée. Durée : environ 4 minutes (builds Docker).
@@ -21,7 +22,7 @@ overrides=""
 for arg in "$@"; do
   case "$arg" in
     --keep) keep=1 ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
     *=*) overrides="$overrides $arg" ;;
     *) echo "Argument inconnu : $arg (voir --help)" >&2; exit 2 ;;
   esac
@@ -84,6 +85,12 @@ set_env AUTH_PORT "$AUTH_PORT_TRY"
 set_env POSTGRES_PORT 15432
 set_env REDIS_PORT 16379
 set_env ADMINER_PORT 18080
+# Clé Cardex facultative, lue dans l'environnement de l'appelant : écrite seulement dans le .env jetable
+# de la copie (supprimé avec elle), jamais affichée ni committée.
+if [[ -n "${CARDEX_API_KEY:-}" ]]; then
+  set_env CARDEX_API_KEY "$CARDEX_API_KEY"
+  echo "→ clé Cardex transmise à la pile de test (non affichée)"
+fi
 
 # Repart toujours d'une base neuve, même si un essai précédent a été interrompu.
 compose_try down -v >/dev/null 2>&1

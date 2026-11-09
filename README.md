@@ -71,6 +71,7 @@ tes clones `services/` ne sont pas touchés.
 ./scripts/try-branches.sh core-api=fix/ma-branche catalog-sync=fix/autre-branche   # ~4 min
 ./scripts/try-branches.sh                  # tout sur develop (repos.txt)
 ./scripts/try-branches.sh --keep core-api=fix/ma-branche   # garde la pile (Core :13000, Auth :13001)
+CARDEX_API_KEY=... ./scripts/try-branches.sh               # avec une clé Cardex (écrite seulement dans le .env jetable)
 ```
 
 Le test (`./scripts/smoke-test.sh`) enchaîne inscription, connexion, jeton refusé ou accepté par Core,
