@@ -30,6 +30,12 @@ if [[ ! -f services/pokeledger-core-api/Dockerfile ]]; then
   exit 1
 fi
 
+# catalog-migrate (cible Docker `migrate`) tourne toujours : Core a besoin des tables du catalogue.
+if [[ ! -f services/pokeledger-catalog-sync/Dockerfile ]]; then
+  echo "✗ pokeledger-catalog-sync absent ou sans Dockerfile : les migrations du catalogue sont impossibles." >&2
+  exit 1
+fi
+
 profiles=()
 add() { # add <profil-compose> <repo>
   if [[ -f "services/$2/Dockerfile" ]]; then

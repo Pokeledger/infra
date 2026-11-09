@@ -49,6 +49,21 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      core-migrate: { condition: service_completed_successfully }
+
+  # Migrations de Core (schémas collection, goals, history) : une fois, rôle core_svc, AVANT core-api.
+  # Elles attendent les migrations du catalogue (les tables de Core pointent vers catalog.cards).
+  # Le journal Prisma de Core est dans le schéma collection (ajouté par prisma.config.ts du repo core).
+  core-migrate:
+    build:
+      context: ./services/pokeledger-core-api
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://core_svc:${CORE_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+      catalog-migrate: { condition: service_completed_successfully }
 
   # --- À activer quand les repos existent (voir repos.txt) ---
   # Lancer avec : docker compose --profile auth --profile workers up --build
@@ -64,10 +79,10 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
-  # Migrations du catalogue : s'exécutent une fois (rôle core_svc), puis le worker démarre.
+  # Migrations du catalogue : s'exécutent une fois (rôle core_svc), puis core-migrate et le worker démarrent.
+  # Toujours actif (pas de profil) : Core ne peut pas migrer sans les tables du catalogue.
   # Le rôle du worker (catalog_sync_svc) n'a jamais le mot de passe de migration.
   catalog-migrate:
-    profiles: [workers]
     build:
       context: ./services/pokeledger-catalog-sync
       target: migrate

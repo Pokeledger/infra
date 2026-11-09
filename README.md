@@ -29,8 +29,10 @@ Le fichier `.env` est créé automatiquement depuis `.env.example` au premier d�
 
 | Service | Port hôte | Profil compose | Repo (dans `services/`) |
 |---|---|---|---|
+| core-migrate | aucun | _(défaut)_ | `pokeledger-core-api` (cible `migrate`, s'arrête une fois terminé) |
 | core-api | 3000 | _(défaut)_ | `pokeledger-core-api` |
 | auth | 3001 | `auth` | `pokeledger-auth` |
+| catalog-migrate | aucun | _(défaut)_ | `pokeledger-catalog-sync` (cible `migrate`, s'arrête une fois terminé) |
 | catalog-sync | aucun | `workers` | `pokeledger-catalog-sync` |
 | postgres | 5432 | _(défaut)_ | image `postgres:17` |
 | redis | 6379 | _(défaut)_ | image `redis:7-alpine` |

@@ -29,9 +29,10 @@ compose, env, ports, scripts ou rôles.
 | ------------ | ------------------------------------ | ------------------------------- | --------- | ------------------------- | ---------------- |
 | postgres     | `postgres:17`                        | `${POSTGRES_PORT:-5432}` → 5432 | défaut    | –                         | `pg_isready`     |
 | redis        | `redis:7-alpine`                     | `${REDIS_PORT:-6379}` → 6379    | défaut    | –                         | `redis-cli ping` |
-| core-api     | `./services/pokeledger-core-api`     | `${CORE_PORT:-3000}` → 3000     | défaut    | postgres, redis (healthy) | ✅ `/health/live` |
+| core-api     | `./services/pokeledger-core-api`     | `${CORE_PORT:-3000}` → 3000     | défaut    | postgres, redis (healthy), core-migrate (terminé avec succès) | ✅ `/health/live` |
+| core-migrate | `./services/pokeledger-core-api` (cible `migrate`) | **aucun** | défaut | postgres (healthy), catalog-migrate (terminé avec succès) | ❌ aucun (s'arrête une fois terminé) |
 | auth         | `./services/pokeledger-auth`         | `${AUTH_PORT:-3001}` → 3000     | `auth`    | postgres                  | ❌ aucun          |
-| catalog-migrate | `./services/pokeledger-catalog-sync` (cible `migrate`) | **aucun** | `workers` | postgres (healthy) | ❌ aucun (s'arrête une fois terminé) |
+| catalog-migrate | `./services/pokeledger-catalog-sync` (cible `migrate`) | **aucun** | défaut | postgres (healthy) | ❌ aucun (s'arrête une fois terminé) |
 | catalog-sync | `./services/pokeledger-catalog-sync` | **aucun**                       | `workers` | postgres, redis, catalog-migrate (terminé avec succès) | ❌ aucun          |
 
 
@@ -81,6 +82,14 @@ avec les équipes de service (schéma cible des migrations, `multiSchema`).
 - Les migrations du catalogue (tables `sets`, `cards`, `sync_runs`) sont lancées par le service
   `catalog-migrate` avec `core_svc`, une fois, avant le démarrage de `catalog-sync`. Si elles échouent,
   le worker ne démarre pas. Le mot de passe de `core_svc` n'est jamais donné au worker.
+  `catalog-migrate` n'a pas de profil : il tourne toujours, car Core ne peut pas migrer sans le catalogue.
+- Les migrations de Core (tables `collection.items`, `binders`, `binder_cards`) sont lancées par le service
+  `core-migrate` avec `core_svc`, une fois, **après** `catalog-migrate` et **avant** `core-api` (leurs tables
+  pointent vers `catalog.cards`). Ordre de démarrage : postgres → catalog-migrate → core-migrate → core-api.
+  Si une migration échoue, `core-api` ne démarre pas. Le journal Prisma de Core vit dans le schéma `collection`
+  (celui du catalogue reste dans `catalog`). Rejouer `core-migrate` est sans effet quand tout est déjà appliqué.
+- Prérequis entre repos : `pokeledger-core-api` et `pokeledger-catalog-sync` doivent fournir une cible Docker
+  `migrate`. `start-all.sh` refuse de démarrer si le repo catalog-sync n'a pas de Dockerfile.
 - Auth gère seul son schéma `auth` (migrations avec `auth_svc`). Exception : `core_svc` a `USAGE` sur `auth` et `SELECT` sur `auth.sessions` seulement (ajouté par la migration d'Auth).
 - Créer un nouveau schéma/rôle ⇒ modifier `01-init.sh`, la matrice d'accès, `.env.example`, le compose, et ce document.
 
