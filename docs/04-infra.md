@@ -8,7 +8,7 @@ compose, env, ports, scripts ou rôles.
 
 | Fichier                                                 | Rôle                                                                      |
 | ------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [docker-compose.yml](../docker-compose.yml)             | Définit postgres, redis, core-api, auth, catalog-sync                     |
+| [docker-compose.yml](../docker-compose.yml)             | Définit postgres, adminer, redis, core-api, auth, catalog-sync            |
 | [start-all.sh](../start-all.sh), [stop-all.sh](../stop-all.sh), [status.sh](../status.sh), [logs.sh](../logs.sh), [reset-all.sh](../reset-all.sh) | Les commandes (`start-all.sh --flush` supprime ensuite les clones inutiles) |
 | [.env.example](../.env.example)                         | Modèle de configuration (versionné, **sans secret réel**)                 |
 | `.env`                                                  | Config locale (**ignoré par git**)                                        |
@@ -28,6 +28,7 @@ compose, env, ports, scripts ou rôles.
 | Service      | Image / build                        | Port hôte → conteneur           | Profil    | Dépend de                 | Healthcheck      |
 | ------------ | ------------------------------------ | ------------------------------- | --------- | ------------------------- | ---------------- |
 | postgres     | `postgres:17`                        | `${POSTGRES_PORT:-5432}` → 5432 | défaut    | –                         | `pg_isready`     |
+| adminer      | `adminer:5`                          | `127.0.0.1:${ADMINER_PORT:-8080}` → 8080 | défaut | postgres (healthy) | ❌ aucun |
 | redis        | `redis:7-alpine`                     | `${REDIS_PORT:-6379}` → 6379    | défaut    | –                         | `redis-cli ping` |
 | core-api     | `./services/pokeledger-core-api`     | `${CORE_PORT:-3000}` → 3000     | défaut    | postgres, redis (healthy), core-migrate (terminé avec succès) | ✅ `/health/live` |
 | core-migrate | `./services/pokeledger-core-api` (cible `migrate`) | **aucun** | défaut | postgres (healthy), catalog-migrate (terminé avec succès) | ❌ aucun (s'arrête une fois terminé) |
@@ -54,7 +55,7 @@ Les services écoutent sur `PORT=3000` **dans** le conteneur ; seul le port hôt
 | `CORE_DB_PASSWORD`                                      | Rôle `core_svc`                                                            | idem                                                                           |
 | `CATALOG_SYNC_DB_PASSWORD`                              | Rôle `catalog_sync_svc`                                                    | idem                                                                           |
 | `CARDEX_BASE_URL`, `CARDEX_API_KEY`                     | API catalogue — **catalog-sync seulement** (Core ne parle jamais à Cardex) | Clé reçue par courriel via `POST /api/keys/register` ; **ne jamais committer** |
-| `POSTGRES_PORT`, `REDIS_PORT`, `CORE_PORT`, `AUTH_PORT` | Ports hôte                                                                 | Changer si conflit local                                                       |
+| `POSTGRES_PORT`, `ADMINER_PORT`, `REDIS_PORT`, `CORE_PORT`, `AUTH_PORT` | Ports hôte | Changer si conflit local ; Adminer est lié à `127.0.0.1` |
 
 
 > Changer un `*_DB_PASSWORD` **après** le premier démarrage ne change **pas** le rôle
@@ -96,6 +97,12 @@ avec les équipes de service (schéma cible des migrations, `multiSchema`).
 
 
 ## Opérations courantes
+
+Pour consulter la base, ouvrir [http://localhost:8080](http://localhost:8080)
+(ou le port `ADMINER_PORT` de `.env`). Dans Adminer, choisir PostgreSQL et le
+serveur `postgres`, puis saisir les valeurs locales de `POSTGRES_USER`,
+`POSTGRES_PASSWORD` et `POSTGRES_DB`. L'interface permet aussi les modifications
+autorisées par le rôle utilisé ; elle n'est accessible que depuis localhost.
 
 ```bash
 ./start-all.sh                       # démarre tout ce dont le repo a un Dockerfile (postgres, redis + services prêts)

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="VcsDirectoryMappings">
+    <mapping directory="" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/services/pokeledger-auth" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/services/pokeledger-catalog-sync" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/services/pokeledger-core-api" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/services/pokeledger-frontend" vcs="Git" />
+  </component>
+</project>
