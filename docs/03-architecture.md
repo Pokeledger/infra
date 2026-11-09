@@ -103,6 +103,8 @@ créées par Core, les privilèges par défaut accordent à catalog-sync lecture
 | Journal de sync | RM-CAT-15 | `catalog.sync_runs` : mode, statut, début/fin, compteurs, erreur, **point de reprise** |
 | Rôle admin | RM-ACC-15 | `auth.users.role` (`user` \| `admin`) |
 | Ordre des classeurs | RM-BND-05 | `position` dans `binder_cards` |
+| Inventaire = classeur par défaut | RM-BND-09 | **virtuel** : pas de ligne dans `binders` ; l'API lit `collection.items` du compte |
+| Quantité unique | RM-BND-10 | `quantity` **seulement** dans `items` (**une ligne par carte et par finition**, `UNIQUE(user_id, card_id, finish)`) ; `binder_cards` = lien + `position`, **sans** quantité ni état physique |
 | Objectifs | RM-GOL-03 | `target_quantity ≥ 1`, `priority` enum `high \| medium \| low` |
 | Import idempotent | RM-IMX-06 | `history.import_batches` : clé d'idempotence, statut, bilan |
 | Mot de passe oublié | RM-ACC-09 | secrets hachés, expirants, usage unique |
