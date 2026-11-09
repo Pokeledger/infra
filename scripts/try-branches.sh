@@ -89,7 +89,7 @@ set_env ADMINER_PORT 18080
 compose_try down -v >/dev/null 2>&1
 
 echo "→ démarrage (builds Docker, quelques minutes)"
-if ! (cd "$copy" && NO_FRONT=1 COMPOSE_PROJECT_NAME="$PROJECT" ./start-all.sh); then
+if ! (cd "$copy" && COMPOSE_PROJECT_NAME="$PROJECT" ./start-all.sh --no-front); then
   echo "✗ start-all.sh a échoué : voir ci-dessus (une branche absente ? Docker plein ?)" >&2
   exit 1
 fi
