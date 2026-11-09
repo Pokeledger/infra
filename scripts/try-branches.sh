@@ -18,18 +18,18 @@ AUTH_PORT_TRY=13001
 WAIT_SECONDS=180
 
 keep=0
-overrides=""
+overrides=()
 for arg in "$@"; do
   case "$arg" in
     --keep) keep=1 ;;
     -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
-    *=*) overrides="$overrides $arg" ;;
+    *=*) overrides+=("$arg") ;;
     *) echo "Argument inconnu : $arg (voir --help)" >&2; exit 2 ;;
   esac
 done
 
 # Un nom de service inconnu est une faute de frappe : on le dit avant de lancer quoi que ce soit.
-for o in $overrides; do
+for o in ${overrides[@]+"${overrides[@]}"}; do
   if ! grep -q "^pokeledger-${o%%=*}[[:space:]]" "$ROOT/repos.txt"; then
     echo "Service inconnu : ${o%%=*} (voir repos.txt, sans le préfixe pokeledger-)" >&2
     exit 2
@@ -64,7 +64,7 @@ trap cleanup EXIT
 
 branch_for() { # branch_for <nom-du-repo> <branche-par-défaut>
   local o
-  for o in $overrides; do
+  for o in ${overrides[@]+"${overrides[@]}"}; do
     if [[ "pokeledger-${o%%=*}" == "$1" ]]; then echo "${o#*=}"; return; fi
   done
   echo "$2"
@@ -110,6 +110,17 @@ until compose_try ps core-api --format '{{.Status}}' 2>/dev/null | grep -q healt
   if (( waited >= WAIT_SECONDS )); then
     echo "✗ core-api n'est pas devenu sain. Journaux :" >&2
     compose_try logs --no-color --tail 40 core-api core-migrate catalog-migrate >&2
+    exit 1
+  fi
+  sleep 3; waited=$((waited + 3))
+done
+
+echo "→ attente d'auth (au plus ${WAIT_SECONDS}s)"
+waited=0
+until curl -s -f -m 3 -o /dev/null "http://localhost:$AUTH_PORT_TRY/health/live"; do
+  if (( waited >= WAIT_SECONDS )); then
+    echo "✗ auth ne répond pas sur /health/live. Journaux :" >&2
+    compose_try logs --no-color --tail 40 auth >&2
     exit 1
   fi
   sleep 3; waited=$((waited + 3))

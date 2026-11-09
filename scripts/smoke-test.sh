@@ -48,8 +48,8 @@ first_id() { printf '%s' "$BODY" | grep -oE '"id": *[0-9]+' | head -n 1 | grep -
 call "$CORE/collection/items";                                                            check "Core refuse une requête sans jeton" 401
 
 user="smoke$(date +%s)"
-# Mot de passe de test : envoyé par l'entrée standard (-d @-), donc absent de la liste des processus.
-password="Motdepasse-Test-42"
+# Mot de passe de test aléatoire à chaque essai (jamais écrit dans le source), envoyé par stdin (-d @-).
+password="Mdp-$(openssl rand -hex 12)-Aa1"
 call -X POST "$AUTH/auth/register" -H "$JSON" \
   -d @- <<<"{\"username\":\"$user\",\"email\":\"$user@example.com\",\"password\":\"$password\"}"; check "Inscription" 201
 call -X POST "$AUTH/auth/login" -H "$JSON" -d @- <<<"{\"identifier\":\"$user\",\"password\":\"$password\"}"; check "Connexion" 200
