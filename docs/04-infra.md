@@ -119,6 +119,15 @@ docker compose config -q      # valider le YAML
 
 
 
+### Tester des branches sans toucher à sa pile
+
+`./scripts/try-branches.sh [--keep] [service=branche ...]` copie l'infra dans un dossier temporaire, y écrit
+un `repos.txt` avec les branches demandées, démarre une pile **isolée** (projet Docker `pokeledger-try`, donc
+volume `pokeledger-try_pgdata`, ports 13000 Core, 13001 Auth, 15432 Postgres, 16379 Redis, 18080 Adminer),
+attend `core-api`, lance `./scripts/smoke-test.sh`, puis supprime la pile et la copie (`--keep` les garde).
+Le projet Docker porte le nom fixe `pokeledger` (`name:` du compose) : toute copie lancée sans
+`COMPOSE_PROJECT_NAME` partage le volume de la vraie base. Le script le fixe toujours.
+
 ### Ajouter un service (checklist)
 
 1. Ajouter/décommenter la ligne dans `repos.txt` (nom, URL SSH Bitbucket, **branche**).

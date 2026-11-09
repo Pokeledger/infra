@@ -61,6 +61,25 @@ utiliser le serveur `postgres`, puis saisir `POSTGRES_USER`, `POSTGRES_PASSWORD`
 et `POSTGRES_DB` depuis le fichier `.env` local. Adminer permet aussi de modifier
 les données selon les droits du compte utilisé ; son accès est limité à localhost.
 
+## Tester les branches d'une PR (sans toucher à sa pile)
+
+Une commande démarre les branches voulues dans une pile **isolée** (autre volume de base, autres
+ports), lance le test de bout en bout, puis supprime tout. Ta pile habituelle, tes données et
+tes clones `services/` ne sont pas touchés.
+
+```bash
+./scripts/try-branches.sh core-api=fix/ma-branche catalog-sync=fix/autre-branche   # ~4 min
+./scripts/try-branches.sh                  # tout sur develop (repos.txt)
+./scripts/try-branches.sh --keep core-api=fix/ma-branche   # garde la pile (Core :13000, Auth :13001)
+```
+
+Le test (`./scripts/smoke-test.sh`) enchaîne inscription, connexion, jeton refusé ou accepté par Core,
+inventaire, classeur, déconnexion. Il peut aussi viser une pile déjà démarrée
+(`./scripts/smoke-test.sh`), mais il y écrit un compte et une carte de test.
+
+> Ne lancez jamais `docker compose` d'une copie de ce repo sans `COMPOSE_PROJECT_NAME` : le projet
+> s'appelle `pokeledger` partout et la copie réutiliserait le volume de votre vraie base.
+
 ## Documentation
 
 Tout est dans [docs/](docs/README.md). Points d'entrée :
