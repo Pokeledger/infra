@@ -14,6 +14,7 @@ compose, env, ports, scripts ou rôles.
 | `.env`                                                  | Config locale (**ignoré par git**)                                        |
 | [repos.txt](../repos.txt)                               | `nom url branche` des services à cloner                                   |
 | [scripts/sync-repos.sh](../scripts/sync-repos.sh)       | Clone ou met à jour chaque repo dans `services/` ; **ignore** (avertissement) un repo absent, inaccessible ou vide ; ne touche pas à un clone modifié |
+| [scripts/auth.sh](../scripts/auth.sh) | Inscription et connexion interactives ; conserve le jeton dans le shell courant |
 | [start-all.sh](../start-all.sh) | Active les profils compose des services dont le repo a un `Dockerfile`, puis `up --build -d` ; `--flush` appelle `flush-repos.sh` ; `--no-front` saute le frontend (variable `NO_FRONT=1` lue par `sync-repos.sh`) |
 | [scripts/flush-repos.sh](../scripts/flush-repos.sh) | Supprime les clones de `services/` **sans** modification ni commit non poussé |
 | [postgres/init/01-init.sh](../postgres/init/01-init.sh) | Crée rôles et schémas (1re création du volume uniquement)                 |
@@ -117,6 +118,12 @@ docker compose exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 ./reset-all.sh                    # ⚠ efface la base et rejoue l'init
 docker compose config -q      # valider le YAML
 ```
+
+Pour tester les routes authentifiées sans frontend, lancer `source ./scripts/auth.sh`
+dans Bash, puis utiliser `curl -H "Authorization: Bearer $TOKEN" http://localhost:3000/collection/items`.
+Le script nécessite `curl` et `python3` et utilise `AUTH_URL` (par défaut
+`http://localhost:3001`). Le jeton reste uniquement dans ce terminal ; Core doit
+utiliser ses vraies sessions (`NODE_ENV=production`) pour l'accepter.
 
 
 
