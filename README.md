@@ -29,10 +29,13 @@ Le fichier `.env` est créé automatiquement depuis `.env.example` au premier d�
 
 | Service | Port hôte | Profil compose | Repo (dans `services/`) |
 |---|---|---|---|
+| core-migrate | aucun | _(défaut)_ | `pokeledger-core-api` (cible `migrate`, s'arrête une fois terminé) |
 | core-api | 3000 | _(défaut)_ | `pokeledger-core-api` |
 | auth | 3001 | `auth` | `pokeledger-auth` |
+| catalog-migrate | aucun | _(défaut)_ | `pokeledger-catalog-sync` (cible `migrate`, s'arrête une fois terminé) |
 | catalog-sync | aucun | `workers` | `pokeledger-catalog-sync` |
 | postgres | 5432 | _(défaut)_ | image `postgres:17` |
+| adminer | 8080 (localhost uniquement) | _(défaut)_ | image `adminer:5` |
 | redis | 6379 | _(défaut)_ | image `redis:7-alpine` |
 
 `./start-all.sh` démarre automatiquement **tous les services dont le repo est prêt** (présence d'un
@@ -49,6 +52,34 @@ il n'a pas de `Dockerfile` ni de bloc dans `docker-compose.yml`. `./start-all.sh
 catalog-sync n'est **jamais** exposé en HTTP. L'import/export est un module de Core (pas de service séparé).
 Dans PostgreSQL, le schéma `catalog` appartient à Core; catalog-sync peut y créer ses tables,
 que Core peut lire sans les modifier.
+
+### Consulter la base de données
+
+Après le démarrage, ouvrir [http://localhost:8080](http://localhost:8080) (ou le
+port `ADMINER_PORT` configuré dans `.env`). Dans Adminer, choisir **PostgreSQL**,
+utiliser le serveur `postgres`, puis saisir `POSTGRES_USER`, `POSTGRES_PASSWORD`
+et `POSTGRES_DB` depuis le fichier `.env` local. Adminer permet aussi de modifier
+les données selon les droits du compte utilisé ; son accès est limité à localhost.
+
+## Tester les branches d'une PR (sans toucher à sa pile)
+
+Une commande démarre les branches voulues dans une pile **isolée** (autre volume de base, autres
+ports), lance le test de bout en bout, puis supprime tout. Ta pile habituelle, tes données et
+tes clones `services/` ne sont pas touchés.
+
+```bash
+./scripts/try-branches.sh core-api=fix/ma-branche catalog-sync=fix/autre-branche   # ~4 min
+./scripts/try-branches.sh                  # tout sur develop (repos.txt)
+./scripts/try-branches.sh --keep core-api=fix/ma-branche   # garde la pile (Core :13000, Auth :13001)
+CARDEX_API_KEY=... ./scripts/try-branches.sh               # avec une clé Cardex (écrite seulement dans le .env jetable)
+```
+
+Le test (`./scripts/smoke-test.sh`) enchaîne inscription, connexion, jeton refusé ou accepté par Core,
+inventaire, classeur, déconnexion. Il peut aussi viser une pile déjà démarrée
+(`./scripts/smoke-test.sh`), mais il y écrit un compte et une carte de test.
+
+> Ne lancez jamais `docker compose` d'une copie de ce repo sans `COMPOSE_PROJECT_NAME` : le projet
+> s'appelle `pokeledger` partout et la copie réutiliserait le volume de votre vraie base.
 
 ## Documentation
 

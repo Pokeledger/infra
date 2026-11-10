@@ -8,7 +8,7 @@ compose, env, ports, scripts ou rôles.
 
 | Fichier                                                 | Rôle                                                                      |
 | ------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [docker-compose.yml](../docker-compose.yml)             | Définit postgres, redis, core-api, auth, catalog-sync                     |
+| [docker-compose.yml](../docker-compose.yml)             | Définit postgres, adminer, redis, core-api, auth, catalog-sync            |
 | [start-all.sh](../start-all.sh), [stop-all.sh](../stop-all.sh), [status.sh](../status.sh), [logs.sh](../logs.sh), [reset-all.sh](../reset-all.sh) | Les commandes (`start-all.sh --flush` supprime ensuite les clones inutiles) |
 | [.env.example](../.env.example)                         | Modèle de configuration (versionné, **sans secret réel**)                 |
 | `.env`                                                  | Config locale (**ignoré par git**)                                        |
@@ -28,10 +28,13 @@ compose, env, ports, scripts ou rôles.
 | Service      | Image / build                        | Port hôte → conteneur           | Profil    | Dépend de                 | Healthcheck      |
 | ------------ | ------------------------------------ | ------------------------------- | --------- | ------------------------- | ---------------- |
 | postgres     | `postgres:17`                        | `${POSTGRES_PORT:-5432}` → 5432 | défaut    | –                         | `pg_isready`     |
+| adminer      | `adminer:5`                          | `127.0.0.1:${ADMINER_PORT:-8080}` → 8080 | défaut | postgres (healthy) | ❌ aucun |
 | redis        | `redis:7-alpine`                     | `${REDIS_PORT:-6379}` → 6379    | défaut    | –                         | `redis-cli ping` |
-| core-api     | `./services/pokeledger-core-api`     | `${CORE_PORT:-3000}` → 3000     | défaut    | postgres, redis (healthy) | ✅ `/health/live` |
+| core-api     | `./services/pokeledger-core-api`     | `${CORE_PORT:-3000}` → 3000     | défaut    | postgres, redis (healthy), core-migrate (terminé avec succès) | ✅ `/health/live` |
+| core-migrate | `./services/pokeledger-core-api` (cible `migrate`) | **aucun** | défaut | postgres (healthy), catalog-migrate (terminé avec succès) | ❌ aucun (s'arrête une fois terminé) |
 | auth         | `./services/pokeledger-auth`         | `${AUTH_PORT:-3001}` → 3000     | `auth`    | postgres                  | ❌ aucun          |
-| catalog-sync | `./services/pokeledger-catalog-sync` | **aucun**                       | `workers` | postgres, redis           | ❌ aucun          |
+| catalog-migrate | `./services/pokeledger-catalog-sync` (cible `migrate`) | **aucun** | défaut | postgres (healthy) | ❌ aucun (s'arrête une fois terminé) |
+| catalog-sync | `./services/pokeledger-catalog-sync` | **aucun**                       | `workers` | postgres, redis, catalog-migrate (terminé avec succès) | ❌ aucun          |
 
 
 **Frontend (hors Docker)** : `pokeledger-frontend` (app Android, Kotlin/Compose) figure dans `repos.txt` pour être cloné dans `./services/`,
@@ -52,7 +55,8 @@ Les services écoutent sur `PORT=3000` **dans** le conteneur ; seul le port hôt
 | `CORE_DB_PASSWORD`                                      | Rôle `core_svc`                                                            | idem                                                                           |
 | `CATALOG_SYNC_DB_PASSWORD`                              | Rôle `catalog_sync_svc`                                                    | idem                                                                           |
 | `CARDEX_BASE_URL`, `CARDEX_API_KEY`                     | API catalogue — **catalog-sync seulement** (Core ne parle jamais à Cardex) | Clé reçue par courriel via `POST /api/keys/register` ; **ne jamais committer** |
-| `POSTGRES_PORT`, `REDIS_PORT`, `CORE_PORT`, `AUTH_PORT` | Ports hôte                                                                 | Changer si conflit local                                                       |
+| `CARDEX_EXTRA_SECRET_RARITIES`                          | **Facultatif** : **ajoute** des raretés à la liste fixe des raretés « secrètes » (RM-CAT-05), sans la remplacer — **catalog-sync seulement** | Laisser vide en usage normal (liste dans `secret-rarities.ts` de catalog-sync). Une synchro **complète** est nécessaire après un changement (la synchro incrémentale ignore les sets inchangés) |
+| `POSTGRES_PORT`, `ADMINER_PORT`, `REDIS_PORT`, `CORE_PORT`, `AUTH_PORT` | Ports hôte | Changer si conflit local ; Adminer est lié à `127.0.0.1` |
 
 
 > Changer un `*_DB_PASSWORD` **après** le premier démarrage ne change **pas** le rôle
@@ -77,12 +81,29 @@ avec les équipes de service (schéma cible des migrations, `multiSchema`).
 - Les tables créées par `catalog_sync_svc` donnent automatiquement `SELECT` à `core_svc`
   (pas de droit d'écriture). Les tables Core des schémas `collection/goals/history`, et ses
   propres tables de `catalog`, restent créées par les migrations exécutées avec `core_svc`.
+- Les migrations du catalogue (tables `sets`, `cards`, `sync_runs`) sont lancées par le service
+  `catalog-migrate` avec `core_svc`, une fois, avant le démarrage de `catalog-sync`. Si elles échouent,
+  le worker ne démarre pas. Le mot de passe de `core_svc` n'est jamais donné au worker.
+  `catalog-migrate` n'a pas de profil : il tourne toujours, car Core ne peut pas migrer sans le catalogue.
+- Les migrations de Core (tables `collection.items`, `binders`, `binder_cards`) sont lancées par le service
+  `core-migrate` avec `core_svc`, une fois, **après** `catalog-migrate` et **avant** `core-api` (leurs tables
+  pointent vers `catalog.cards`). Ordre de démarrage : postgres → catalog-migrate → core-migrate → core-api.
+  Si une migration échoue, `core-api` ne démarre pas. Le journal Prisma de Core vit dans le schéma `collection`
+  (celui du catalogue reste dans `catalog`). Rejouer `core-migrate` est sans effet quand tout est déjà appliqué.
+- Prérequis entre repos : `pokeledger-core-api` et `pokeledger-catalog-sync` doivent fournir une cible Docker
+  `migrate`. `start-all.sh` refuse de démarrer si le repo catalog-sync n'a pas de Dockerfile.
 - Auth gère seul son schéma `auth` (migrations avec `auth_svc`). Exception : `core_svc` a `USAGE` sur `auth` et `SELECT` sur `auth.sessions` seulement (ajouté par la migration d'Auth).
 - Créer un nouveau schéma/rôle ⇒ modifier `01-init.sh`, la matrice d'accès, `.env.example`, le compose, et ce document.
 
 
 
 ## Opérations courantes
+
+Pour consulter la base, ouvrir [http://localhost:8080](http://localhost:8080)
+(ou le port `ADMINER_PORT` de `.env`). Dans Adminer, choisir PostgreSQL et le
+serveur `postgres`, puis saisir les valeurs locales de `POSTGRES_USER`,
+`POSTGRES_PASSWORD` et `POSTGRES_DB`. L'interface permet aussi les modifications
+autorisées par le rôle utilisé ; elle n'est accessible que depuis localhost.
 
 ```bash
 ./start-all.sh                       # démarre tout ce dont le repo a un Dockerfile (postgres, redis + services prêts)
@@ -98,6 +119,15 @@ docker compose config -q      # valider le YAML
 ```
 
 
+
+### Tester des branches sans toucher à sa pile
+
+`./scripts/try-branches.sh [--keep] [service=branche ...]` copie l'infra dans un dossier temporaire, y écrit
+un `repos.txt` avec les branches demandées, démarre une pile **isolée** (projet Docker `pokeledger-try`, donc
+volume `pokeledger-try_pgdata`, ports 13000 Core, 13001 Auth, 15432 Postgres, 16379 Redis, 18080 Adminer),
+attend `core-api`, lance `./scripts/smoke-test.sh`, puis supprime la pile et la copie (`--keep` les garde).
+Le projet Docker porte le nom fixe `pokeledger` (`name:` du compose) : toute copie lancée sans
+`COMPOSE_PROJECT_NAME` partage le volume de la vraie base. Le script le fixe toujours.
 
 ### Ajouter un service (checklist)
 

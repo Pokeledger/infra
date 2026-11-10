@@ -18,6 +18,7 @@
 | **Double** | Exemplaire supplémentaire : `max(quantité − 1, 0)` **par carte et finition**. | « Plus d'une carte toutes finitions confondues » |
 | **Carte locale** | Carte hors API créée par l'utilisateur, privée, jamais dans un set officiel. | Carte fournisseur |
 | **Classeur (binder)** | Regroupement **virtuel** de possessions avec ordre manuel. Ne modifie pas le stock. | Extension |
+| **Inventaire** | Classeur **par défaut, virtuel** : toutes les possessions (`items`) d'un compte, sans ligne dans `binders`. Seul endroit où vit la **quantité**, une ligne par carte **et par finition**. | Classeur créé par l'utilisateur |
 | **Wishlist / objectif (goal)** | Liste de cartes recherchées (quantité cible + priorité). **Même structure.** N'est pas du stock. | Possession |
 | **Carte recherchée (goal target)** | Ligne d'un objectif : carte, cible ≥ 1, priorité. | Possession |
 | **Priorité** | `high` / `medium` / `low` (Haute/Moyenne/Basse) pour une carte recherchée. | Priorité Jira |

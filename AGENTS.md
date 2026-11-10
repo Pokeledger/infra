@@ -60,6 +60,8 @@ Ne fait pas : code NestJS / Android, migrations applicatives, logique métier.
 ./logs.sh [service]        # logs en continu
 ./reset-all.sh             # EFFACE la base (demande confirmation ; --yes pour l'éviter)
 ./scripts/sync-repos.sh      # clone / met à jour services/ selon repos.txt
+./scripts/try-branches.sh [service=branche ...]  # teste des branches dans une pile isolée + smoke test, puis nettoie (~4 min)
+./scripts/smoke-test.sh    # test de bout en bout d'une pile déjà démarrée (écrit un compte et une carte de test)
 
 docker compose config -q                              # valider le YAML compose
 docker compose ps                                     # état + health
