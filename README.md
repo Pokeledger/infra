@@ -53,6 +53,22 @@ catalog-sync n'est **jamais** exposé en HTTP. L'import/export est un module de 
 Dans PostgreSQL, le schéma `catalog` appartient à Core; catalog-sync peut y créer ses tables,
 que Core peut lire sans les modifier.
 
+### Se connecter sans frontend
+
+Avec Auth démarré, Bash, `curl` et `python3` :
+
+```bash
+source ./scripts/auth.sh
+curl -i http://localhost:3000/collection/items -H "Authorization: Bearer $TOKEN"
+```
+
+Choisir **1** pour créer un compte avec un nom d'utilisateur, un courriel et un mot
+de passe, puis se connecter ; choisir **2** pour se connecter à un compte existant.
+Il faut utiliser `source` : le jeton reste ainsi dans `$TOKEN` dans ce terminal,
+sans être affiché ni écrit dans un fichier. Pour changer l'adresse d'Auth, définir
+`AUTH_URL` avant de lancer le script. Core doit utiliser ses vraies sessions
+(`NODE_ENV=production`) pour accepter ce jeton.
+
 ### Consulter la base de données
 
 Après le démarrage, ouvrir [http://localhost:8080](http://localhost:8080) (ou le
