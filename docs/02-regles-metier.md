@@ -47,7 +47,7 @@ Origine : Q# = réponse client ([05](05-decisions-client.md)) ; EF/EN = exigence
 | RM-CAT-10 | Portée de la découverte sur le catalogue **global** et délai de publication d'un nouveau set : à confirmer. | ❓ |
 | RM-CAT-11 | **Aucun mode hors ligne.** Perte de connexion = état explicite + reprise possible. | ✅ Q12 |
 | RM-CAT-12 | **Carte locale (hors API)** : créée par l'utilisateur, **appartient à son compte**, a son propre identifiant, **sans** identifiant Cardex, **jamais** dans un set officiel, **n'affecte jamais** la complétion d'un set officiel. Regroupement « non répertorié » = proposition d'implémentation, pas un set officiel. | ✅ Q11 |
-| RM-CAT-13 | Les listes du catalogue sont **paginées** ; carte inconnue → réponse documentée. | ✅ |
+| RM-CAT-13 | Les listes du catalogue sont **paginées** (`{ items, page, pageSize, total }`) ; carte inconnue → `404 CARD_NOT_FOUND`. | ✅ |
 | RM-CAT-14 | **Vérification explicite** : si une carte/un set est introuvable en base locale, Core demande à **catalog-sync** (job `verify` via Redis, **jamais Cardex directement**) de vérifier sur Cardex avant de conclure ; sans réponse à temps ⇒ `unavailable`. Route `POST /catalog/verify` → verdict `found` \| `absent` \| `unavailable`. Une carte n'est « non répertoriée » que sur verdict **`absent`** (réponse explicite de Cardex) ; panne/délai/quota ⇒ `unavailable` (jamais « non répertoriée »). Créer une carte locale exige un verdict `absent` récent. Les absences confirmées sont mémorisées ≈ 24 h. | ✅ 2026-10-31 |
 | RM-CAT-15 | **Synchronisation** : mode `full` (1re fois / à la demande) puis `incremental` (sets nouveaux ou dont le nombre de cartes change). Upsert par identifiant Cardex ; **aucune carte n'est supprimée** (marquée « retirée » si disparue) ; une extension en erreur n'arrête pas les autres ; chaque exécution est tracée (`catalog.sync_runs`). Déclenchée par cron et manuellement par un **admin** via Core. | ✅ 2026-10-31 |
 
@@ -81,12 +81,12 @@ Origine : Q# = réponse client ([05](05-decisions-client.md)) ; EF/EN = exigence
 | RM-INV-05 | La finition se choisit **manuellement** à l'ajout et reste **modifiable après**. | ✅ Q3 |
 | RM-INV-06 | Ajouts successifs de la même carte+finition : **cumul atomique**. | ✅ |
 | RM-INV-07 | **Double** = `max(quantité − 1, 0)` **par couple carte–finition**, sans regroupement entre finitions. Total de doubles = somme. Ex. : 1 normale + 1 holo ⇒ **0** ; 2 holo ⇒ **1**. | ✅ Q7 |
-| RM-INV-08 | Changer la finition vers une entrée **déjà existante** : **fusion** documentée, **aucune quantité perdue**. | 🟡 règle à écrire |
+| RM-INV-08 | Changer la finition vers une entrée **déjà existante** : **fusion**, aucune quantité perdue. Avec une quantité saisie (total souhaité de la source), elle **remplace** celle de la source avant la fusion, puis les quantités s'additionnent (2 holo + 4 reverse, saisie 3 → 7 reverse) ; sans quantité, la source garde toute sa quantité. Le total ne dépasse pas 2 147 483 647 (`409`). | 🟡 proposée par le frontend, implémentée (PR 25 de Core), à valider ([09 A24](09-points-ouverts.md)) |
 | RM-INV-09 | **Retrait complet** d'une possession : supprime ses **associations aux classeurs** ; la carte du catalogue est conservée ; **wishlist/objectifs inchangés**. | ✅ Q17 |
 | RM-INV-10 | **Réduction partielle** : associations valides conservées ; inventaire, progression et historique mis à jour. | ✅ |
 | RM-INV-11 | Ajout d'une **carte locale** : voir `RM-CAT-12`. Champs minimaux documentés ; quantités privées au compte. | ✅ |
-| RM-INV-12 | L'inventaire est **paginé** ; tris : **extension, nom (alphabétique)** ; filtres : **nom, numéro, quantité** (+ rareté/type selon données dispo). | ✅ Q15 |
-| RM-INV-13 | **Aucun plafond arbitraire** (10 000 = volume de **test**, pas une limite codée). | ✅ Q29 |
+| RM-INV-12 | L'inventaire est **paginé** ; tris : **nom (défaut), extension, rareté (les plus rares d'abord), quantité totale de la carte (croissante ou décroissante)**, les possessions d'une carte restant ensemble ; filtres : **nom (contient), numéro de collection, numéro Pokédex, extension, rareté, finition, carte, quantité exacte ou minimale d'une possession** (+ type/secret selon données dispo). Le catalogue partage les critères de carte. | ✅ Q15 (classement des raretés : [09 A25](09-points-ouverts.md)) |
+| RM-INV-13 | **Aucun plafond arbitraire** (10 000 = volume de **test**, pas une limite codée). Seule limite : un entier 32 bits, 2 147 483 647 par possession (`409 QUANTITY_OVERFLOW`, jamais un `500`). | ✅ Q29 |
 | RM-INV-14 | Une opération refusée (invalide, absente, d'un autre compte) n'a **aucun effet**. | ✅ |
 | RM-INV-15 | Les **états vide / chargement / erreur** sont distincts côté API et UI. | ✅ |
 
