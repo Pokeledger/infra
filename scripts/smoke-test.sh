@@ -42,8 +42,9 @@ need() {
   fi
 }
 
-# Premier "id" numérique du corps, que le JSON soit compact ou indenté.
-first_id() { printf '%s' "$BODY" | grep -oE '"id": *[0-9]+' | head -n 1 | grep -oE '[0-9]+'; }
+# Premier "id" fait de chiffres, avec ou sans guillemets (Core renvoie l'id d'une possession en texte,
+# celui d'un classeur en nombre), que le JSON soit compact ou indenté.
+first_id() { printf '%s' "$BODY" | grep -oE '"id": *"?[0-9]+' | head -n 1 | grep -oE '[0-9]+'; }
 
 call "$CORE/collection/items";                                                            check "Core refuse une requête sans jeton" 401
 
