@@ -163,6 +163,15 @@ docker compose --profile workers exec -T catalog-sync node -e "console.log('long
 Pendant une synchro complète (plusieurs heures), garder la machine réveillée et sur un réseau stable : une veille
 ou un pare-feu qui réécrit les certificats HTTPS (`network_error`) fait échouer des extensions.
 
+### Qui planifie la synchronisation du catalogue
+
+Une seule synchronisation `incremental` automatique tourne : celle de **catalog-sync** (`catalog-sync-every-24h`, 1440 minutes par défaut ;
+cette pile ne transmet pas `CATALOG_SYNC_INTERVAL_MINUTES`, la valeur par défaut s'applique). Core 0.1.0 a son propre déclenchement quotidien
+(03:00 UTC, `@nestjs/schedule`) : cette pile le désactive avec `CATALOG_SYNC_SCHEDULE_ENABLED: "false"` dans le bloc `core-api` du
+compose, sinon deux synchronisations incrémentales par jour doubleraient la consommation du quota Cardex.
+Décision du 2026-11-12 : c'est catalog-sync qui planifie. Le déclenchement manuel (`POST /admin/catalog/sync` de Core) reste disponible.
+Un déploiement hors de cette pile doit définir la même variable sur Core.
+
 ### Tester des branches sans toucher à sa pile
 
 `./scripts/try-branches.sh [--keep] [service=branche ...]` copie l'infra dans un dossier temporaire, y écrit
