@@ -198,6 +198,53 @@ Exemple (inventaire de l'utilisateur de la session) :
 curl 'http://localhost:3000/collection/items'   -H "Authorization: Bearer $SESSION_TOKEN"
 ```
 
+## Routes Core — vérification et synchronisation du catalogue (disponibles)
+
+Ces trois routes sont dans Core 0.1.0. Elles passent par Redis : Core enfile un job, catalog-sync le traite et écrit dans notre base. Core n'appelle jamais Cardex. Toutes exigent une session valide (`Authorization: Bearer <jeton>`) ; sans session, la réponse est `401`.
+
+### `POST /catalog/verify`
+
+Demande à catalog-sync, via un job Redis `verify`, de contrôler une carte ou un set sur Cardex.
+
+Corps, au choix :
+
+```json
+{ "type": "card", "id": "base1-1" }
+{ "type": "set", "id": "base1" }
+{ "type": "card", "criteria": { "setId": "base1", "name": "Alakazam", "number": "1" } }
+```
+
+Tout autre corps donne `400`. Réponse `201`, avec un `status` :
+
+- `found` (avec l'`id` trouvé) : l'élément existe. Un `id` déjà dans notre base répond `found` sans appeler Cardex, sauf une carte retirée du catalogue, qui est revérifiée. Un `id` inconnu localement est demandé à Cardex et, s'il existe, enregistré dans notre base (une carte avec son set). Avec `criteria`, la demande va toujours à Cardex.
+- `absent` : Cardex confirme que l'élément n'existe pas. Seul `absent` signifie « non répertoriée ».
+- `unavailable` : une panne, un délai ou un quota. Sans résultat dans le délai (environ 3 s), Core répond aussi `unavailable`.
+
+Une carte locale ne peut être créée qu'après un verdict `absent` récent.
+
+### `POST /admin/catalog/sync`
+
+Déclenche une synchronisation du catalogue. Rôle `admin` requis (`403` pour le rôle `user`).
+
+Corps : `{ "mode": "full" }` ou `{ "mode": "incremental" }`. Un mode absent ou autre donne `400`.
+
+Réponse `202 Accepted` : `{ "runId": "<jobId>-<horodatage>" }`. Core écrit tout de suite une ligne `queued` dans `catalog.sync_runs`, puis enfile le job `sync` (trois tentatives, attente croissante). Si la file est injoignable, la ligne passe à `failed` avec l'erreur `queue_unavailable`. catalog-sync écrit `catalog.sets` et `catalog.cards`, sans supprimer de carte. Le suivi se fait par polling sur `GET /admin/catalog/sync/:id`.
+
+`incremental` interroge quand même Cardex pour la liste complète des sets : il compare le nombre de cartes de chaque set et ne télécharge que les sets nouveaux ou dont le total a changé. Sur une base vide, il se comporte donc comme `full`. Sans clé API, Cardex limite à 100 requêtes par jour et par IP (`429`).
+
+### `GET /admin/catalog/sync/:id`
+
+Lit l'état d'une exécution dans `catalog.sync_runs`. Rôle `admin` requis. `404` si l'identifiant est inconnu.
+
+Réponse `200`, un objet avec ces champs :
+
+- `id` et `mode` (`full` ou `incremental`) ;
+- `status` : `queued`, `running`, `completed`, `partial` ou `failed` ;
+- `created_at`, `started_at` (vide tant que le job n'a pas démarré) et `finished_at` (vide tant qu'il n'est pas terminé) ;
+- `counters` : le bilan (`setsCreated`, `setsSkipped`, `setsFailed`, `cardsCreated`, `cardsUpdated`, `cardsUnchanged`, `cardsRetired`…) ;
+- `error` : vide s'il n'y a pas d'erreur, sinon un code (par exemple `http_error` ou `queue_unavailable`) ;
+- `checkpoint` : le point de reprise.
+
 ## Routes Core — prévues par l'architecture (proposition)
 
 Chemins issus de `docs/03-architecture.md` et `docs/02-regles-metier.md`. Aucune
@@ -212,27 +259,6 @@ Recherche dans le catalogue local à partir des informations reconnues par OCR.
 Core n'appelle pas Cardex. Au plus 10 candidats au premier résultat. La
 recherche ne crée jamais de possession. Carte introuvable en local : enchaîner
 avec `POST /catalog/verify`.
-
-### `POST /catalog/verify` — proposition
-
-Demande à catalog-sync, via un job Redis `verify`, de contrôler une carte ou un
-set sur Cardex. Corps : `type` (`card` ou `set`) et critères (détail à définir).
-
-- Réponse : `found`, `absent` ou `unavailable`. Seul `absent` signifie « non
-  répertoriée » ; une panne, un délai ou un quota donnent `unavailable`. Sans
-  résultat dans le délai (environ 3 s), Core répond aussi `unavailable`.
-- Une carte locale ne peut être créée qu'après un verdict `absent` récent.
-
-### `POST /admin/catalog/sync` — proposition
-
-Déclenche une synchronisation du catalogue. Rôle `admin` requis (`403` sinon).
-Paramètre de requête `mode` : `full` ou `incremental`. Core enfile un job
-`sync` ; catalog-sync écrit `catalog.sets`, `catalog.cards` et
-`catalog.sync_runs`, sans supprimer de carte. Le suivi se fait par polling.
-
-### `GET /admin/catalog/sync/:id` — proposition
-
-Lit l'état d'une exécution dans `catalog.sync_runs`. Rôle `admin` requis.
 
 ### `POST /import/preview` — proposition
 
