@@ -46,6 +46,9 @@ services:
       PORT: 3000
       DATABASE_URL: postgresql://core_svc:${CORE_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379
+      # Un seul planificateur de synchronisation incrémentale : celui de catalog-sync (24 h par défaut).
+      # Celui de Core (03:00 UTC) est désactivé ici pour ne pas doubler le quota Cardex.
+      CATALOG_SYNC_SCHEDULE_ENABLED: "false"
     ports:
       - "${CORE_PORT:-3000}:3000"
     healthcheck:
