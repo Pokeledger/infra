@@ -1,0 +1,275 @@
+# Routes API
+
+Ce document est un début de référence. Core et Auth sont deux services
+distincts : les routes d'inscription et de connexion relèvent d'Auth, pas de
+Core.
+
+États utilisés : **disponible** (implémentée), **temporaire** (développement
+uniquement), **proposition** ou **prévue** (non implémentée, contrat à confirmer).
+
+L'authentification des routes métier de Core (inventaire, classeurs) utilise un
+jeton de session opaque fourni par Auth dans l'en-tête
+`Authorization: Bearer <jeton>`, et non un JWT. En production, Core vérifie cette
+session en lecture seule dans `auth.sessions` ; sans jeton valide, la réponse est
+`401 UNAUTHORIZED`. Hors production, un faux fournisseur de sessions sert au
+développement (voir le README de Core).
+
+Les exemples utilisent les ports locaux par défaut de Core (`3000`) et d'Auth
+(`3001`). Remplacez les valeurs entre `<...>` par vos propres données de
+développement. Pour les exemples avec `$SESSION_TOKEN`, utilisez le jeton
+obtenu à la connexion, sans le consigner dans un fichier ou un journal.
+
+## Routes Core — disponibles
+
+### `GET /`
+
+Route initiale du projet, accessible sans authentification.
+
+- Réponse `200` : `Hello World!`
+
+```sh
+curl 'http://localhost:3000/'
+```
+
+### `GET /health/live`
+
+Vérifie que le processus répond, sans vérifier la disponibilité de PostgreSQL.
+Cette route est accessible sans authentification.
+
+- Réponse `200` : `{"status":"ok"}`
+
+```sh
+curl 'http://localhost:3000/health/live'
+```
+
+## Routes Core — catalogue
+
+Les deux routes exigent `Authorization: Bearer <jeton>` (`401` sinon) et lisent le catalogue **local**
+(`catalog.cards`), jamais Cardex. Elles donnent accès aux cartes officielles et aux cartes locales du
+compte ; une carte absente ou d'un autre compte répond `404`.
+
+> **État.** `GET /cards` a d'abord été une route de développement sans session (PR 23 de Core l'a
+> protégée par la session). Le chemin `catalog/cards`, les filtres communs avec l'inventaire et la forme de
+> réponse d'Android sont dans les PR 24 et 25 de `pokeledger-core-api` (**en revue** au 2026-11-11). Tant
+> qu'elles ne sont pas fusionnées, `develop` répond encore `[{ "id" }]` sur `GET /cards`. L'ancien chemin
+> `GET /cards` est **retiré** par la PR 25. Contrat de référence : `docs/api/inventory.md` du frontend ;
+> détails côté Core : `docs/api-inventaire.md`.
+
+### `GET /catalog/cards`
+
+Liste paginée du catalogue, triée par identifiant de carte.
+
+| Paramètre | Règle |
+| --- | --- |
+| `name` | Contenu dans le nom, sans casse, 100 caractères au plus. Les `%`, `_` et `\` sont des caractères ordinaires |
+| `setId` | Égal, sans casse ; `personal` : les cartes personnelles (sans extension) |
+| `supertype`, `rarity` | Égal, sans casse |
+| `number` | Numéro de collection, égal, sans casse |
+| `nationalPokedexNumber` | Entier de 1 à 2 147 483 647 : les cartes dont le tableau des numéros nationaux le contient |
+| `secret` | `true` ou `false` (une valeur inconnue n'est pas « secrète ») |
+| `type` | Un élément du tableau `types`, sans casse (propre au catalogue ; filtré en mémoire) |
+| `page`, `pageSize` | Entiers ≥ 1 ; `pageSize` 100 au plus (défaut 20) |
+
+Un paramètre inconnu, répété ou **vide** (`name=`) donne `400`. Les filtres de possession (`finish`,
+`quantity`, `minQuantity`, `doublesOnly`) n'existent que sur l'inventaire. Ce sont les mêmes critères et la même
+condition SQL que `GET /collection/items` (un seul code, `src/cards/card-criteria.ts`).
+
+Réponse `200` (forme lue par l'application Android) :
+
+```json
+{
+  "items": [
+    {
+      "id": "swsh3-136",
+      "name": "Eevee",
+      "setId": "swsh3",
+      "setName": "Darkness Ablaze",
+      "number": "136",
+      "printedTotal": 189,
+      "rarity": "Rare",
+      "supertype": "Pokémon",
+      "types": ["Colorless"],
+      "nationalPokedexNumbers": [133],
+      "imageSmall": null,
+      "evolvesFrom": null,
+      "availableFinishes": ["normal", "holo", "reverse"],
+      "isLocal": false
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "total": 1
+}
+```
+
+`number` vient de `collection_number`, `nationalPokedexNumbers` de `pokedex_numbers`, `setName` et
+`printedTotal` de `catalog.sets` (`name`, `total`), `isLocal` vaut `true` quand la carte a un propriétaire.
+`availableFinishes` liste les finitions dont le fournisseur n'a pas dit `false` ; quand il ne dit rien, les
+trois sont proposées (RM-INV-03). Aucun résultat donne `items: []` et `total: 0`.
+
+```sh
+curl 'http://localhost:3000/catalog/cards?name=pika&pageSize=10' \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### `GET /catalog/cards/:cardId`
+
+Une carte par son identifiant fournisseur opaque (par exemple `swsh3-136`), même forme qu'un élément de la
+liste. `404` avec le code `CARD_NOT_FOUND` si elle est inconnue ou appartient à un autre compte ; `400` pour
+un identifiant vide, `.` ou `..`.
+
+```sh
+curl 'http://localhost:3000/catalog/cards/swsh3-136' -H "Authorization: Bearer $TOKEN"
+```
+
+### Pas encore dans Core (utilisé par Android)
+
+Chemins et formes décrits par `docs/api/inventory.md` du frontend, **sans route dans Core** : `GET /sets`
+(extensions, filtre Extension), `GET /pokemon` (filtre Pokémon), `GET /collection/sets` (vue « Par
+extension »), `GET /collection/summary` (totaux), `POST /collection/local-cards` (flux `verificationId`,
+voir `POST /catalog/verify` plus bas), `PUT|DELETE /collection/items/:id/photo` et
+`PUT /collection/items/:id/cover`. Pas non plus : tri du nom par pertinence et normalisation du numéro de
+collection (`133`, `0133`, `133/165`). Suivi : points A24 à A27 de [09](09-points-ouverts.md) et tâche Jira
+P2A26E1-151.
+
+## Routes Core — inventaire et classeurs (disponibles)
+
+Toutes ces routes exigent `Authorization: Bearer <jeton>` (`401` sinon). L'utilisateur
+n'apparaît jamais dans l'URL ni dans le corps : Core le prend dans la session. La
+ressource d'un autre utilisateur répond `404`. Le contrat complet (corps, filtres,
+exemples) est dans `docs/api-inventaire.md` du dépôt Core ; il fait foi.
+
+L'**inventaire** est le classeur par défaut, virtuel (RM-BND-09) : il n'a aucune ligne
+dans `binders`. La quantité n'existe que dans `items`, une ligne par carte **et** par
+finition (RM-BND-10) ; un classeur ne fait que pointer vers une possession et fixer sa
+position, sans quantité.
+
+| Route | Rôle |
+| --- | --- |
+| `POST /collection/items` | Ajouter une carte à l'inventaire (`cardId`, `finish`, `quantity`, `scanned` facultatif) ; la quantité s'additionne si la carte et la finition existent déjà. `201` pour une nouvelle possession, `200` pour un cumul, même corps (le **total**) |
+| `POST /collection/items/local` | Créer une carte locale (hors catalogue) et l'ajouter (`name`, `number`, `setId`, `finish`, `quantity`) ; refusée (`409`) si catalog-sync trouve la carte |
+| `GET /collection/items` | Inventaire paginé `{ items, page, pageSize, total }`, avec `duplicates` (`quantité - 1`, par carte et finition) ; filtres `name`, `setId`, `supertype`, `rarity`, `number`, `nationalPokedexNumber`, `secret`, `cardId`, `finish`, `quantity`, `minQuantity`, `doublesOnly` ; tri `sort` = `name` (défaut), `set`, `rarity`, `quantity`, `quantity_asc` ; `page`/`pageSize` |
+| `PATCH /collection/items/:id` | Modifier la quantité (total souhaité) ou la finition ; une finition déjà présente est fusionnée (la quantité saisie remplace celle de la source avant la fusion) |
+| `DELETE /collection/items/:id` | Retirer la possession et ses liens aux classeurs ; répond `{ "id" }` |
+| `GET /binders` | Lister les classeurs de l'utilisateur (filtre `name`) |
+| `POST /binders` | Créer un classeur (`name`, `complete`) |
+| `GET /binders/:binderId` | Détail d'un classeur |
+| `PUT /binders/:binderId` | Modifier un classeur |
+| `DELETE /binders/:binderId` | Supprimer le classeur et ses liens, jamais les possessions (RM-BND-02) |
+| `GET /binders/:binderId/items` | Possessions du classeur, dans l'ordre manuel |
+| `POST /binders/:binderId/items` | Lier une possession (`itemId`) à la fin du classeur, sans doublon |
+| `PUT /binders/:binderId/items/:itemId` | Changer la position (`position`) |
+| `DELETE /binders/:binderId/items/:itemId` | Retirer le lien, sans toucher à la quantité |
+
+Finitions : `normal`, `holo`, `reverse` seulement (RM-INV-03). Quantité : entier de 1 à
+2 147 483 647 (RM-INV-13 : aucun plafond arbitraire, seulement la limite d'un entier 32 bits).
+
+**Forme d'une possession** (celle qu'Android lit) : `{ "id": "12", "card": { … }, "finish": "holo",
+"quantity": 5, "duplicates": 4, "scanned": false }`. L'`id` est un **texte** (même s'il s'écrit avec des
+chiffres) ; `card` a la forme de [`GET /catalog/cards`](#get-catalogcards). Les identifiants de **classeur** et
+de lien (`binderId`, `itemId`) restent des entiers pour l'instant (écart avec Android, point A27).
+
+**Ordres de `sort`** (le sens est fixe, pas de paramètre `order`) : `name` (nom sans casse, puis identifiant
+de carte, puis finition `normal`, `holo`, `reverse`), `set` (nom de l'extension, cartes personnelles à la fin,
+puis premiers chiffres du numéro de collection : `25` avant `133`), `rarity` (les plus rares d'abord, selon une
+liste fixe à valider avec le client, point A25), `quantity` et `quantity_asc` (total de la carte, toutes
+finitions additionnées). Les possessions d'une même carte restent ensemble.
+
+**Erreurs.** Format commun : `{ "statusCode", "code", "message" }` ; un `400` ajoute
+`errors: [{ "field", "code" }]` (`quantity` : `REQUIRED`, `NOT_INTEGER`, `NOT_POSITIVE`, `TOO_LARGE` ;
+`finish` : `INVALID`, `NOT_AVAILABLE` ; `cardId` : `REQUIRED`, `INVALID`). Codes lus par Android :
+`CARD_NOT_FOUND` (`404`, carte inconnue ou locale d'un autre compte), `ITEM_NOT_FOUND` (`404`, possession
+absente ou d'un autre compte), `QUANTITY_OVERFLOW` (`409`, le total dépasserait 2 147 483 647). Une carte
+retirée du catalogue répond `409 CONFLICT` ; une carte absente de la base locale est vérifiée auprès de
+catalog-sync (`absent` donne `404 CARD_NOT_FOUND`, `unavailable` donne `503`).
+
+**`PATCH` finition + quantité.** `quantity` est le **total souhaité**, pas un incrément. Si la finition visée
+existe déjà, la quantité saisie remplace celle de la source **avant** la fusion, puis les quantités
+s'additionnent (2 holo + 4 reverse, on passe le holo en reverse avec 3 → 7 reverse) ; sans `quantity`, la
+source garde toute sa quantité ; l'`id` renvoyé est celui de la possession conservée. Règle proposée par le
+frontend (RM-INV-08), **à valider** (point A24).
+
+Il n'y a **pas** d'état physique de carte, ni de routes `/binders/:binderId/cards`
+(décision B13 : le schéma de la doc fait foi).
+
+Exemple (inventaire de l'utilisateur de la session) :
+
+```sh
+curl 'http://localhost:3000/collection/items'   -H "Authorization: Bearer $SESSION_TOKEN"
+```
+
+## Routes Core — prévues par l'architecture (proposition)
+
+Chemins issus de `docs/03-architecture.md` et `docs/02-regles-metier.md`. Aucune
+n'est implémentée. Toutes exigent une session valide
+(`Authorization: Bearer <jeton>`), sauf mention contraire ; une session absente
+ou expirée répond `401`. Contrats JSON, pagination et codes HTTP : à définir
+sauf mention.
+
+### `POST /catalog/match` — proposition
+
+Recherche dans le catalogue local à partir des informations reconnues par OCR.
+Core n'appelle pas Cardex. Au plus 10 candidats au premier résultat. La
+recherche ne crée jamais de possession. Carte introuvable en local : enchaîner
+avec `POST /catalog/verify`.
+
+### `POST /catalog/verify` — proposition
+
+Demande à catalog-sync, via un job Redis `verify`, de contrôler une carte ou un
+set sur Cardex. Corps : `type` (`card` ou `set`) et critères (détail à définir).
+
+- Réponse : `found`, `absent` ou `unavailable`. Seul `absent` signifie « non
+  répertoriée » ; une panne, un délai ou un quota donnent `unavailable`. Sans
+  résultat dans le délai (environ 3 s), Core répond aussi `unavailable`.
+- Une carte locale ne peut être créée qu'après un verdict `absent` récent.
+
+### `POST /admin/catalog/sync` — proposition
+
+Déclenche une synchronisation du catalogue. Rôle `admin` requis (`403` sinon).
+Paramètre de requête `mode` : `full` ou `incremental`. Core enfile un job
+`sync` ; catalog-sync écrit `catalog.sets`, `catalog.cards` et
+`catalog.sync_runs`, sans supprimer de carte. Le suivi se fait par polling.
+
+### `GET /admin/catalog/sync/:id` — proposition
+
+Lit l'état d'une exécution dans `catalog.sync_runs`. Rôle `admin` requis.
+
+### `POST /import/preview` — proposition
+
+Reçoit un fichier d'inventaire et renvoie un aperçu sans rien écrire (lignes
+reconnues, ajout prévu, lignes non reconnues avec motif). L'import est une
+fusion : `final = existant + importé` par carte et finition.
+
+### `POST /import/apply` — proposition
+
+Applique l'aperçu confirmé, de façon atomique et idempotente par lot. Un
+fichier invalide n'écrit rien. Crée un seul événement d'historique `Import`.
+
+### `/export` — proposition
+
+Exporte l'inventaire du compte connecté (identité de carte, finition,
+quantité), sans classeurs, objectifs ni secrets. Méthode HTTP (`GET` ou
+`POST`) et format de fichier encore à fixer (RM-IMX-02).
+
+## Routes Auth
+
+Le service Auth est distinct de Core. Dans la stack d'infrastructure, il est
+accessible sur le port hôte `3001` par défaut (configurable avec `AUTH_PORT`).
+Le contrat détaillé (corps, réponses, erreurs, règles de validation) est
+maintenu dans `docs/api/auth.md` du dépôt Auth ; il fait foi.
+
+| Route | Rôle | État |
+| --- | --- | --- |
+| `GET /health/live`, `GET /health/ready` | Santé du service | disponible |
+| `POST /auth/register` | Créer un compte | disponible (`develop` d'Auth) |
+| `POST /auth/login` | Ouvrir une session et obtenir un jeton opaque | disponible (`develop` d'Auth) |
+| `POST /auth/refresh` | Repousser l'expiration de la session (le jeton ne change pas) | disponible |
+| `POST /auth/logout` | Fermer la session | disponible |
+| `POST /auth/forgot` | Demander la réinitialisation du mot de passe (réponse neutre, sans révéler si le compte existe ; RM-ACC-08, RM-ACC-09) | prévue |
+| `POST /auth/reset` | Confirmer avec le secret et le nouveau mot de passe ; coupe les sessions existantes (RM-ACC-09, RM-ACC-10) | prévue |
+
+Exemple de connexion, dont le jeton sert ensuite aux routes de Core :
+
+```sh
+curl -X POST 'http://localhost:3001/auth/login'   -H 'Content-Type: application/json'   -d '{"identifier":"ash@example.com","password":"<MOT_DE_PASSE>"}'
+```
