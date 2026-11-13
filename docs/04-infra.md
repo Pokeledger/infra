@@ -129,7 +129,7 @@ utiliser ses vraies sessions (`NODE_ENV=production`) pour l'accepter.
 
 ### Lancer une synchro du catalogue à la main
 
-Il n'y a pas encore de route admin (`POST /admin/catalog/sync` est une proposition, [routes](routes.md)) : on
+Core 0.1.0 expose `POST /admin/catalog/sync` (session au rôle `admin`, corps `{ "mode": "full" }` ou `{ "mode": "incremental" }`, réponse 202 avec un `runId`). Sans compte admin (ce rôle s'attribue en SQL, jamais par l'API publique), on
 envoie le job `sync` dans la file `catalog-sync` depuis le conteneur du worker (qui connaît `REDIS_URL`).
 Prérequis : la pile tourne avec le profil `workers` (`./start-all.sh` l'ajoute tout seul).
 
