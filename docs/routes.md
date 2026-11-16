@@ -7,7 +7,7 @@ Core.
 États utilisés : **disponible** (implémentée), **temporaire** (développement
 uniquement), **proposition** ou **prévue** (non implémentée, contrat à confirmer).
 
-L'authentification des routes métier de Core (inventaire, classeurs) utilise un
+L'authentification des routes métier de Core (cartes, inventaire, classeurs) utilise un
 jeton de session opaque fourni par Auth dans l'en-tête
 `Authorization: Bearer <jeton>`, et non un JWT. En production, Core vérifie cette
 session en lecture seule dans `auth.sessions` ; sans jeton valide, la réponse est
