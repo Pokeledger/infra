@@ -2,7 +2,7 @@
 # Teste des branches de service dans une pile ISOLÉE, puis la supprime.
 # Usage : ./scripts/try-branches.sh [--keep] [service=branche ...]
 #   ex. : ./scripts/try-branches.sh core-api=fix/core-session catalog-sync=fix/catalog-integration
-#   Un service sans branche indiquée reste sur celle de repos.txt (develop).
+#   Un service sans branche indiquée reste sur celle de repos.txt.
 #   --keep : garde la pile allumée après le test (le chemin et la commande de nettoyage sont affichés).
 #   CARDEX_API_KEY=... ./scripts/try-branches.sh ... : transmet une clé Cardex à la pile (synchro complète possible).
 # Isolation : copie jetable de l'infra, autre nom de projet Docker (donc autre volume de base),

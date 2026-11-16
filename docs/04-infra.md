@@ -135,6 +135,51 @@ utiliser ses vraies sessions (`NODE_ENV=production`) pour l'accepter.
 
 
 
+### Lancer une synchro du catalogue à la main
+
+Core 0.1.0 expose `POST /admin/catalog/sync` (session au rôle `admin`, corps `{ "mode": "full" }` ou `{ "mode": "incremental" }`, réponse 202 avec un `runId`). Sans compte admin (ce rôle s'attribue en SQL, jamais par l'API publique), on
+envoie le job `sync` dans la file `catalog-sync` depuis le conteneur du worker (qui connaît `REDIS_URL`).
+Prérequis : la pile tourne avec le profil `workers` (`./start-all.sh` l'ajoute tout seul).
+
+```bash
+docker compose --profile workers exec catalog-sync node -e "const {Queue}=require('bullmq');const q=new Queue('catalog-sync',{connection:{url:process.env.REDIS_URL}});q.add('sync',{mode:'full'}).then(j=>{console.log('job',j.id);return q.close()})"
+```
+
+`mode` : `full` (tout) ou `incremental` (sets nouveaux ou dont le total change). Suivre l'avancement dans la
+base (Adminer, `http://localhost:8080`) :
+
+```sql
+select id, status, counters, error from catalog.sync_runs order by started_at desc limit 3;
+select (select count(*) from catalog.sets) as extensions, (select count(*) from catalog.cards) as cartes;
+```
+
+`status` passe de `running` à `completed`, `partial` (des extensions ont échoué : relancer, les extensions déjà
+faites ne sont pas refaites et il n'y a pas de doublon, l'upsert se fait par identifiant Cardex) ou `failed`.
+Le worker ne journalise que son démarrage ; les causes sont dans `catalog.sync_runs.error` (`network_error`,
+`timeout`, `http_error`, `incomplete_set`).
+
+**Clé Cardex.** Sans `CARDEX_API_KEY`, Cardex limite à **100 requêtes par jour et par IP** (`429`) : une synchro
+complète échoue en `partial`/`failed`. Remplir la ligne du `.env` de ce repo, **sans guillemets ni espace**, puis
+**recréer** le worker (un simple redémarrage ne relit pas le `.env`) et vérifier que la clé est arrivée sans
+l'afficher :
+
+```bash
+docker compose --profile workers up -d --force-recreate catalog-sync
+docker compose --profile workers exec -T catalog-sync node -e "console.log('longueur:',(process.env.CARDEX_API_KEY||'').length)"
+```
+
+Pendant une synchro complète (plusieurs heures), garder la machine réveillée et sur un réseau stable : une veille
+ou un pare-feu qui réécrit les certificats HTTPS (`network_error`) fait échouer des extensions.
+
+### Qui planifie la synchronisation du catalogue
+
+Une seule synchronisation `incremental` automatique tourne : celle de **catalog-sync** (`catalog-sync-every-24h`, 1440 minutes par défaut ;
+cette pile ne transmet pas `CATALOG_SYNC_INTERVAL_MINUTES`, la valeur par défaut s'applique). Core 0.1.0 a son propre déclenchement quotidien
+(03:00 UTC, `@nestjs/schedule`) : cette pile le désactive avec `CATALOG_SYNC_SCHEDULE_ENABLED: "false"` dans le bloc `core-api` du
+compose, sinon deux synchronisations incrémentales par jour doubleraient la consommation du quota Cardex.
+Décision du 2026-11-12 : c'est catalog-sync qui planifie. Le déclenchement manuel (`POST /admin/catalog/sync` de Core) reste disponible.
+Un déploiement hors de cette pile doit définir la même variable sur Core.
+
 ### Tester des branches sans toucher à sa pile
 
 `./scripts/try-branches.sh [--keep] [service=branche ...]` copie l'infra dans un dossier temporaire, y écrit
@@ -176,7 +221,7 @@ Le projet Docker porte le nom fixe `pokeledger` (`name:` du compose) : toute cop
 | #   | Constat                                                                                                                                       | Impact                            | Piste                                                                     |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------- |
 | 1   | **Validé le 2026-10-31** : `./start-all.sh` clone, construit et démarre Postgres, Redis et core-api ; schémas, rôles et isolation de `auth` vérifiés | –                                 | Auth et catalog-sync restent à tester (repos pas encore créés sur Bitbucket) |
-| 2   | ~~`core-api` suit la branche `feature/docker`~~ **Réglé** : `repos.txt` suit `develop` (PR Docker de core-api #8 fusionnée) | –                                 | –                                                                         |
+| 2   | ~~`core-api` suit la branche `feature/docker`~~ **Réglé** : `repos.txt` suit `develop` sur la branche `develop` et `main` sur la branche `main` (release 0.1.0 ; PR Docker de core-api #8 fusionnée) | –                                 | –                                                                         |
 | 3   | `.env` identique à `.env.example` (valeurs d'exemple)                                                                                         | Secrets faibles                   | Régénérer mots de passe                                   |
 | 4   | Healthcheck seulement sur core-api (`/health/live`)                                                                                           | Auth et catalog-sync à ajouter    | Exposer `/health` dans chaque service                                     |
 | 5   | ~~Pas de cible pour les profils~~ **Réglé** : `./start-all.sh` active seul les profils des repos prêts                                                                                                          | –         | –                                                       |

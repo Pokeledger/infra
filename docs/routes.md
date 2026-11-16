@@ -42,83 +42,95 @@ Cette route est accessible sans authentification.
 curl 'http://localhost:3000/health/live'
 ```
 
-### `GET /cards`
+## Routes Core — catalogue
 
-Liste les identifiants des cartes du catalogue local, sans appel direct à
-Cardex. La session est obligatoire. Le résultat comprend les cartes officielles
-et les cartes locales de l'utilisateur de la session, jamais celles d'un autre
-compte. La route nécessite la table `catalog.cards`.
+Les deux routes exigent `Authorization: Bearer <jeton>` (`401` sinon) et lisent le catalogue **local**
+(`catalog.cards`), jamais Cardex. Elles donnent accès aux cartes officielles et aux cartes locales du
+compte ; une carte absente ou d'un autre compte répond `404`.
 
-Paramètres et en-tête :
+> **État.** `GET /cards` a d'abord été une route de développement sans session (PR 23 de Core l'a
+> protégée par la session). Le chemin `catalog/cards`, les filtres communs avec l'inventaire et la forme de
+> réponse d'Android sont dans les PR 24 et 25 de `pokeledger-core-api` (**en revue** au 2026-11-11). Tant
+> qu'elles ne sont pas fusionnées, `develop` répond encore `[{ "id" }]` sur `GET /cards`. L'ancien chemin
+> `GET /cards` est **retiré** par la PR 25. Contrat de référence : `docs/api/inventory.md` du frontend ;
+> détails côté Core : `docs/api-inventaire.md`.
 
-| Paramètre | Emplacement | Description |
-| --- | --- | --- |
-| `Authorization: Bearer <jeton>` | En-tête | Jeton de session obligatoire |
-| `name` | Requête | Nom de la carte (facultatif) |
-| `setId` | Requête | Identifiant du set (facultatif) |
-| `rarity` | Requête | Rareté (facultatif) |
-| `supertype` | Requête | Supertype (facultatif) |
-| `type` | Requête | Un élément du tableau `types` de la carte (facultatif) |
-| `page` | Requête | Entier ≥ 1 ; défaut `1` |
-| `pageSize` | Requête | Entier de 1 à 100 ; défaut `50` |
+### `GET /catalog/cards`
 
-Les valeurs sont des chaînes comparées par égalité, sans distinction de
-casse. Les filtres combinés doivent tous correspondre ; `type` est filtré en
-mémoire après les autres filtres. Une chaîne vide est acceptée et comparée
-comme telle. Les paramètres inconnus ou répétés sont refusés avec `400` ; il
-en va de même pour une pagination invalide ou un décalage supérieur à
-`2147483647`. La pagination s'applique après les filtres.
+Liste paginée du catalogue, triée par identifiant de carte.
 
-- Réponse `200` : tableau d'objets contenant uniquement `id`, triés par
-  identifiant croissant, par exemple `[{"id":"swsh3-136"}]`. Aucun résultat
-  ou une page au-delà des résultats donne `[]`.
-- Sans paramètres de pagination, les 50 premiers résultats sont renvoyés.
-- Sans session valide : `401 UNAUTHORIZED`.
-- Une erreur d'accès à la base peut entraîner une réponse `500`.
+| Paramètre | Règle |
+| --- | --- |
+| `name` | Contenu dans le nom, sans casse, 100 caractères au plus. Les `%`, `_` et `\` sont des caractères ordinaires |
+| `setId` | Égal, sans casse ; `personal` : les cartes personnelles (sans extension) |
+| `supertype`, `rarity` | Égal, sans casse |
+| `number` | Numéro de collection, égal, sans casse |
+| `nationalPokedexNumber` | Entier de 1 à 2 147 483 647 : les cartes dont le tableau des numéros nationaux le contient |
+| `secret` | `true` ou `false` (une valeur inconnue n'est pas « secrète ») |
+| `type` | Un élément du tableau `types`, sans casse (propre au catalogue ; filtré en mémoire) |
+| `page`, `pageSize` | Entiers ≥ 1 ; `pageSize` 100 au plus (défaut 20) |
 
-Exemple :
+Un paramètre inconnu, répété ou **vide** (`name=`) donne `400`. Les filtres de possession (`finish`,
+`quantity`, `minQuantity`, `doublesOnly`) n'existent que sur l'inventaire. Ce sont les mêmes critères et la même
+condition SQL que `GET /collection/items` (un seul code, `src/cards/card-criteria.ts`).
 
-```sh
-curl 'http://localhost:3000/cards?name=Pikachu&type=Lightning&page=2&pageSize=50' \
-  -H "Authorization: Bearer $SESSION_TOKEN"
-```
-
-Le résultat dépend des données présentes dans le catalogue local. Exemple
-de réponse `200` sans résultat :
+Réponse `200` (forme lue par l'application Android) :
 
 ```json
-[]
+{
+  "items": [
+    {
+      "id": "swsh3-136",
+      "name": "Eevee",
+      "setId": "swsh3",
+      "setName": "Darkness Ablaze",
+      "number": "136",
+      "printedTotal": 189,
+      "rarity": "Rare",
+      "supertype": "Pokémon",
+      "types": ["Colorless"],
+      "nationalPokedexNumbers": [133],
+      "imageSmall": null,
+      "evolvesFrom": null,
+      "availableFinishes": ["normal", "holo", "reverse"],
+      "isLocal": false
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "total": 1
+}
 ```
 
-### `GET /cards/:id`
-
-Consulte une carte par son identifiant opaque, officiel ou local. La session
-est obligatoire ; seule une carte officielle ou une carte locale appartenant à
-l'utilisateur de la session est accessible.
-
-| Paramètre | Emplacement | Description |
-| --- | --- | --- |
-| `id` | Chemin | Identifiant opaque de la carte, par exemple `swsh3-136` |
-| `Authorization: Bearer <jeton>` | En-tête | Jeton de session obligatoire |
-
-- Réponse `200` : toutes les colonnes de la carte, énumérées ci-dessous.
-- Sans session valide : `401 UNAUTHORIZED`.
-- Carte absente ou locale d'un autre utilisateur : `404 NOT_FOUND`.
-- Une erreur d'accès à la base peut entraîner une réponse `500`.
-
-Exemple :
+`number` vient de `collection_number`, `nationalPokedexNumbers` de `pokedex_numbers`, `setName` et
+`printedTotal` de `catalog.sets` (`name`, `total`), `isLocal` vaut `true` quand la carte a un propriétaire.
+`availableFinishes` liste les finitions dont le fournisseur n'a pas dit `false` ; quand il ne dit rien, les
+trois sont proposées (RM-INV-03). Aucun résultat donne `items: []` et `total: 0`.
 
 ```sh
-curl 'http://localhost:3000/cards/swsh3-136' \
-  -H "Authorization: Bearer $SESSION_TOKEN"
+curl 'http://localhost:3000/catalog/cards?name=pika&pageSize=10' \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
-Champs : `id`, `providerId`, `ownerId`, `setId`, `name`, `collectionNumber`,
-`pokedexNumbers`, `rarity`, `supertype`, `types`, `subtypes`, `evolvesFrom`,
-`imageSmall`, `imageLarge`, `isSecret`, `hasNormal`, `hasHolo`, `hasReverse`,
-`status` et `updatedAt`. Les champs nullable dont la valeur est inconnue sont
-`null`. `ownerId` est `null` pour une carte officielle. Core lit ces données
-dans son catalogue local et n'appelle pas Cardex directement.
+### `GET /catalog/cards/:cardId`
+
+Une carte par son identifiant fournisseur opaque (par exemple `swsh3-136`), même forme qu'un élément de la
+liste. `404` avec le code `CARD_NOT_FOUND` si elle est inconnue ou appartient à un autre compte ; `400` pour
+un identifiant vide, `.` ou `..`.
+
+```sh
+curl 'http://localhost:3000/catalog/cards/swsh3-136' -H "Authorization: Bearer $TOKEN"
+```
+
+### Pas encore dans Core (utilisé par Android)
+
+Chemins et formes décrits par `docs/api/inventory.md` du frontend, **sans route dans Core** : `GET /sets`
+(extensions, filtre Extension), `GET /pokemon` (filtre Pokémon), `GET /collection/sets` (vue « Par
+extension »), `GET /collection/summary` (totaux), `POST /collection/local-cards` (flux `verificationId`,
+voir `POST /catalog/verify` plus bas), `PUT|DELETE /collection/items/:id/photo` et
+`PUT /collection/items/:id/cover`. Pas non plus : tri du nom par pertinence et normalisation du numéro de
+collection (`133`, `0133`, `133/165`). Suivi : points A24 à A27 de [09](09-points-ouverts.md) et tâche Jira
+P2A26E1-151.
 
 ## Routes Core — inventaire et classeurs (disponibles)
 
@@ -134,11 +146,11 @@ position, sans quantité.
 
 | Route | Rôle |
 | --- | --- |
-| `POST /collection/items` | Ajouter une carte à l'inventaire (`cardId`, `finish`, `quantity`, `scanned` facultatif) ; la quantité s'additionne si la carte et la finition existent déjà |
+| `POST /collection/items` | Ajouter une carte à l'inventaire (`cardId`, `finish`, `quantity`, `scanned` facultatif) ; la quantité s'additionne si la carte et la finition existent déjà. `201` pour une nouvelle possession, `200` pour un cumul, même corps (le **total**) |
 | `POST /collection/items/local` | Créer une carte locale (hors catalogue) et l'ajouter (`name`, `number`, `setId`, `finish`, `quantity`) ; refusée (`409`) si catalog-sync trouve la carte |
-| `GET /collection/items` | Inventaire paginé, avec les doubles (`quantité - 1`, par carte et finition) ; filtres `name`, `setId`, `supertype`, `rarity`, `number`, `pokedex`, `secret`, `finish`, `minQuantity`, `doublesOnly`, tri `sort`/`order`, pagination `page`/`pageSize` |
-| `PATCH /collection/items/:id` | Modifier la quantité ou la finition ; une finition déjà présente est fusionnée sans perte |
-| `DELETE /collection/items/:id` | Retirer la possession et ses liens aux classeurs |
+| `GET /collection/items` | Inventaire paginé `{ items, page, pageSize, total }`, avec `duplicates` (`quantité - 1`, par carte et finition) ; filtres `name`, `setId`, `supertype`, `rarity`, `number`, `nationalPokedexNumber`, `secret`, `cardId`, `finish`, `quantity`, `minQuantity`, `doublesOnly` ; tri `sort` = `name` (défaut), `set`, `rarity`, `quantity`, `quantity_asc` ; `page`/`pageSize` |
+| `PATCH /collection/items/:id` | Modifier la quantité (total souhaité) ou la finition ; une finition déjà présente est fusionnée (la quantité saisie remplace celle de la source avant la fusion) |
+| `DELETE /collection/items/:id` | Retirer la possession et ses liens aux classeurs ; répond `{ "id" }` |
 | `GET /binders` | Lister les classeurs de l'utilisateur (filtre `name`) |
 | `POST /binders` | Créer un classeur (`name`, `complete`) |
 | `GET /binders/:binderId` | Détail d'un classeur |
@@ -149,11 +161,33 @@ position, sans quantité.
 | `PUT /binders/:binderId/items/:itemId` | Changer la position (`position`) |
 | `DELETE /binders/:binderId/items/:itemId` | Retirer le lien, sans toucher à la quantité |
 
-Finitions : `normal`, `holo`, `reverse` seulement (RM-INV-03). Quantité : entier supérieur
-ou égal à 1. `id`, `binderId` et `itemId` sont des entiers. Une carte retirée du catalogue
-répond `409` ; une carte absente de la base locale est vérifiée auprès de catalog-sync
-(`absent` donne `404`, `unavailable` donne `503`). Format d'erreur commun :
-`{ "statusCode": 404, "code": "NOT_FOUND", "message": "..." }`.
+Finitions : `normal`, `holo`, `reverse` seulement (RM-INV-03). Quantité : entier de 1 à
+2 147 483 647 (RM-INV-13 : aucun plafond arbitraire, seulement la limite d'un entier 32 bits).
+
+**Forme d'une possession** (celle qu'Android lit) : `{ "id": "12", "card": { … }, "finish": "holo",
+"quantity": 5, "duplicates": 4, "scanned": false }`. L'`id` est un **texte** (même s'il s'écrit avec des
+chiffres) ; `card` a la forme de [`GET /catalog/cards`](#get-catalogcards). Les identifiants de **classeur** et
+de lien (`binderId`, `itemId`) restent des entiers pour l'instant (écart avec Android, point A27).
+
+**Ordres de `sort`** (le sens est fixe, pas de paramètre `order`) : `name` (nom sans casse, puis identifiant
+de carte, puis finition `normal`, `holo`, `reverse`), `set` (nom de l'extension, cartes personnelles à la fin,
+puis premiers chiffres du numéro de collection : `25` avant `133`), `rarity` (les plus rares d'abord, selon une
+liste fixe à valider avec le client, point A25), `quantity` et `quantity_asc` (total de la carte, toutes
+finitions additionnées). Les possessions d'une même carte restent ensemble.
+
+**Erreurs.** Format commun : `{ "statusCode", "code", "message" }` ; un `400` ajoute
+`errors: [{ "field", "code" }]` (`quantity` : `REQUIRED`, `NOT_INTEGER`, `NOT_POSITIVE`, `TOO_LARGE` ;
+`finish` : `INVALID`, `NOT_AVAILABLE` ; `cardId` : `REQUIRED`, `INVALID`). Codes lus par Android :
+`CARD_NOT_FOUND` (`404`, carte inconnue ou locale d'un autre compte), `ITEM_NOT_FOUND` (`404`, possession
+absente ou d'un autre compte), `QUANTITY_OVERFLOW` (`409`, le total dépasserait 2 147 483 647). Une carte
+retirée du catalogue répond `409 CONFLICT` ; une carte absente de la base locale est vérifiée auprès de
+catalog-sync (`absent` donne `404 CARD_NOT_FOUND`, `unavailable` donne `503`).
+
+**`PATCH` finition + quantité.** `quantity` est le **total souhaité**, pas un incrément. Si la finition visée
+existe déjà, la quantité saisie remplace celle de la source **avant** la fusion, puis les quantités
+s'additionnent (2 holo + 4 reverse, on passe le holo en reverse avec 3 → 7 reverse) ; sans `quantity`, la
+source garde toute sa quantité ; l'`id` renvoyé est celui de la possession conservée. Règle proposée par le
+frontend (RM-INV-08), **à valider** (point A24).
 
 Il n'y a **pas** d'état physique de carte, ni de routes `/binders/:binderId/cards`
 (décision B13 : le schéma de la doc fait foi).
