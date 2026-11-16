@@ -20,6 +20,14 @@ compose, env, ports, scripts ou rôles.
 | [postgres/init/01-init.sh](../postgres/init/01-init.sh) | Crée rôles et schémas (1re création du volume uniquement)                 |
 | `services/`                                             | Repos clonés (**ignoré par git**)                                         |
 
+Les URL de `repos.txt` utilisent `ssh.bitbucket.org`. Lors de la synchronisation,
+les anciennes URL SSH `git@bitbucket.org:` et `ssh://git@bitbucket.org/` sont
+redirigées vers ce nouvel hôte sans modifier les remotes des clones existants.
+Pour les autres commandes Git, mettre à jour les remotes concernés séparément.
+Avant la première connexion, vérifier la clé d'hôte avec les empreintes publiées
+par [Bitbucket](https://support.atlassian.com/bitbucket-cloud/docs/configure-ssh-and-two-step-verification/)
+et l'accepter avec `ssh -T git@ssh.bitbucket.org`.
+
 
 
 
@@ -151,7 +159,7 @@ Le projet Docker porte le nom fixe `pokeledger` (`name:` du compose) : toute cop
 
 | Symptôme                                         | Cause probable                                 | Action                                                           |
 | ------------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------- |
-| `./start-all.sh` échoue au clonage                      | Pas de clé SSH Bitbucket / branche inexistante | Vérifier `ssh -T git@bitbucket.org`, la branche dans `repos.txt` |
+| `./start-all.sh` échoue au clonage                      | Clé d'hôte non acceptée, pas de clé SSH Bitbucket ou branche inexistante | Vérifier `ssh -T git@ssh.bitbucket.org`, la branche dans `repos.txt` |
 | Message « app Android, non démarrée par Docker » pour `pokeledger-frontend` | Normal : app Android, pas un service Docker | Rien à faire |
 | `build` : `services/…` introuvable               | `sync` non exécuté / clone échoué              | `./scripts/sync-repos.sh`                                                      |
 | Rôle ou schéma manquant / mot de passe refusé    | Volume créé avant la modif d'init              | `./reset-all.sh`                                                     |

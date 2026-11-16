@@ -7,7 +7,7 @@ Core.
 États utilisés : **disponible** (implémentée), **temporaire** (développement
 uniquement), **proposition** ou **prévue** (non implémentée, contrat à confirmer).
 
-L'authentification des routes métier de Core (inventaire, classeurs) utilise un
+L'authentification des routes métier de Core (cartes, inventaire, classeurs) utilise un
 jeton de session opaque fourni par Auth dans l'en-tête
 `Authorization: Bearer <jeton>`, et non un JWT. En production, Core vérifie cette
 session en lecture seule dans `auth.sessions` ; sans jeton valide, la réponse est
@@ -42,45 +42,45 @@ Cette route est accessible sans authentification.
 curl 'http://localhost:3000/health/live'
 ```
 
-### `GET /cards` — temporaire
+### `GET /cards`
 
 Liste les identifiants des cartes du catalogue local, sans appel direct à
-Cardex. La route est **non protégée** : elle n'utilise pas la session (contrairement
-à l'inventaire et aux classeurs). Elle est réservée au développement et ne doit pas
-être exposée en production. Elle ne vérifie pas le jeton Bearer et ne l'exige pas.
+Cardex. La session est obligatoire. Le résultat comprend les cartes officielles
+et les cartes locales de l'utilisateur de la session, jamais celles d'un autre
+compte. La route nécessite la table `catalog.cards`.
 
-Elle est activée uniquement lorsque `NODE_ENV=development` **et**
-`ENABLE_UNPROTECTED_CARDS_ROUTE=true`. Sinon, elle répond `404`. Elle nécessite
-une base PostgreSQL configurée et une table `catalog.cards` existante avec les
-colonnes nécessaires aux filtres utilisés.
-
-Paramètres et en-tête prévus :
+Paramètres et en-tête :
 
 | Paramètre | Emplacement | Description |
 | --- | --- | --- |
-| `Authorization: Bearer <jeton>` | En-tête | Ignoré par cette route temporaire |
+| `Authorization: Bearer <jeton>` | En-tête | Jeton de session obligatoire |
 | `name` | Requête | Nom de la carte (facultatif) |
 | `setId` | Requête | Identifiant du set (facultatif) |
 | `rarity` | Requête | Rareté (facultatif) |
 | `supertype` | Requête | Supertype (facultatif) |
 | `type` | Requête | Un élément du tableau `types` de la carte (facultatif) |
+| `page` | Requête | Entier ≥ 1 ; défaut `1` |
+| `pageSize` | Requête | Entier de 1 à 100 ; défaut `50` |
 
 Les valeurs sont des chaînes comparées par égalité, sans distinction de
 casse. Les filtres combinés doivent tous correspondre ; `type` est filtré en
 mémoire après les autres filtres. Une chaîne vide est acceptée et comparée
 comme telle. Les paramètres inconnus ou répétés sont refusés avec `400` ; il
-n'y a pas de paramètres de pagination.
+en va de même pour une pagination invalide ou un décalage supérieur à
+`2147483647`. La pagination s'applique après les filtres.
 
 - Réponse `200` : tableau d'objets contenant uniquement `id`, triés par
   identifiant croissant, par exemple `[{"id":"swsh3-136"}]`. Aucun résultat
-  donne `[]`.
-- Sans filtre, toutes les cartes sont renvoyées, sans pagination.
+  ou une page au-delà des résultats donne `[]`.
+- Sans paramètres de pagination, les 50 premiers résultats sont renvoyés.
+- Sans session valide : `401 UNAUTHORIZED`.
 - Une erreur d'accès à la base peut entraîner une réponse `500`.
 
 Exemple :
 
 ```sh
-curl 'http://localhost:3000/cards?name=Pikachu&type=Lightning'
+curl 'http://localhost:3000/cards?name=Pikachu&type=Lightning&page=2&pageSize=50' \
+  -H "Authorization: Bearer $SESSION_TOKEN"
 ```
 
 Le résultat dépend des données présentes dans le catalogue local. Exemple
@@ -90,72 +90,35 @@ de réponse `200` sans résultat :
 []
 ```
 
-Autre exemple, si la carte Furret `swsh3-136` est présente dans le catalogue
-local avec ces valeurs :
+### `GET /cards/:id`
 
-```sh
-curl 'http://localhost:3000/cards?name=Furret&setId=swsh3'
-```
-
-```json
-[{"id":"swsh3-136"}]
-```
-
-L'identifiant, le nom et le set correspondent aux données de
-[Cardex](https://cardex-api.dev/api/cards/swsh3-136), mais cette réponse reste
-celle de Core : elle ne contient que l'identifiant.
-
-Exemple avec un en-tête Bearer (ignoré par cette route temporaire) :
-
-```sh
-curl 'http://localhost:3000/cards?name=Pikachu&type=Lightning' \
-  -H 'Authorization: Bearer <jeton_de_session>'
-```
-
-## Routes Core — cartes (proposition)
-
-### `GET /cards/:cardId` — proposition
-
-Consulter une carte par son identifiant fournisseur opaque, par exemple
-`swsh3-136`. Cette route HTTP n'est pas implémentée ; son chemin et son
-contrat restent à confirmer.
+Consulte une carte par son identifiant opaque, officiel ou local. La session
+est obligatoire ; seule une carte officielle ou une carte locale appartenant à
+l'utilisateur de la session est accessible.
 
 | Paramètre | Emplacement | Description |
 | --- | --- | --- |
-| `cardId` | Chemin | Identifiant fournisseur opaque de la carte, par exemple `swsh3-136` |
-| `Authorization: Bearer <jeton>` | En-tête | Jeton de session prévu |
+| `id` | Chemin | Identifiant opaque de la carte, par exemple `swsh3-136` |
+| `Authorization: Bearer <jeton>` | En-tête | Jeton de session obligatoire |
 
-- Réponses et erreurs : à définir.
+- Réponse `200` : toutes les colonnes de la carte, énumérées ci-dessous.
+- Sans session valide : `401 UNAUTHORIZED`.
+- Carte absente ou locale d'un autre utilisateur : `404 NOT_FOUND`.
+- Une erreur d'accès à la base peut entraîner une réponse `500`.
 
-Exemple de requête prévu (route non implémentée) :
+Exemple :
 
 ```sh
 curl 'http://localhost:3000/cards/swsh3-136' \
-  -H 'Authorization: Bearer <jeton_de_session>'
+  -H "Authorization: Bearer $SESSION_TOKEN"
 ```
 
-À titre de référence pour concevoir la réponse future, voici un **extrait**
-des données de la carte `swsh3-136` fournies par
-[Cardex](https://cardex-api.dev/api/cards/swsh3-136) ; ce n'est **pas** une
-réponse actuelle ou un contrat confirmé de Core :
-
-```json
-{
-  "id": "swsh3-136",
-  "setId": "swsh3",
-  "name": "Furret",
-  "number": "136",
-  "rarity": "Uncommon",
-  "supertype": "Pokémon",
-  "types": [],
-  "hp": 110,
-  "evolvesFrom": "Sentret",
-  "nationalPokedexNumbers": [162]
-}
-```
-
-Les champs et le format exposés par Core restent à définir. Core lira son
-catalogue local et n'appellera pas Cardex directement.
+Champs : `id`, `providerId`, `ownerId`, `setId`, `name`, `collectionNumber`,
+`pokedexNumbers`, `rarity`, `supertype`, `types`, `subtypes`, `evolvesFrom`,
+`imageSmall`, `imageLarge`, `isSecret`, `hasNormal`, `hasHolo`, `hasReverse`,
+`status` et `updatedAt`. Les champs nullable dont la valeur est inconnue sont
+`null`. `ownerId` est `null` pour une carte officielle. Core lit ces données
+dans son catalogue local et n'appelle pas Cardex directement.
 
 ## Routes Core — inventaire et classeurs (disponibles)
 
