@@ -73,7 +73,7 @@ Une base `pokeledger`, **un schéma par domaine**, **un rôle par service**
 
 ```
 auth        ← Auth seul          : users (+ role), sessions, secrets de récupération
-catalog     ← Core + catalog-sync: sets, cards, sync_runs, (extensions découvertes par compte)
+catalog     ← Core + catalog-sync: sets, cards, card_prices (prix par finition, écrits par catalog-sync), sync_runs, (extensions découvertes par compte)
 collection  ← Core               : items, binders, binder_cards
 goals       ← Core               : goals, goal_targets
 history     ← Core               : events, import_batches
@@ -101,6 +101,7 @@ créées par Core, les privilèges par défaut accordent à catalog-sync lecture
 | Cartes locales | RM-CAT-12 | carte avec `owner_id`, sans `provider_id`, sans set officiel |
 | Extensions découvertes | RM-CAT-08 | table `(user_id, set_id)` |
 | Journal de sync | RM-CAT-15 | `catalog.sync_runs` : mode, statut, début/fin, compteurs, erreur, **point de reprise** |
+| Prix par finition | FA03 | `catalog.card_prices` (migration de catalog-sync, PR 18 du repo catalog-sync) : `(card_id, finish)` unique, `amount`, `currency`, `source`, `referenced_at` ; lue par Core |
 | Rôle admin | RM-ACC-15 | `auth.users.role` (`user` \| `admin`) |
 | Ordre des classeurs | RM-BND-05 | `position` dans `binder_cards` |
 | Inventaire = classeur par défaut | RM-BND-09 | **virtuel** : pas de ligne dans `binders` ; l'API lit `collection.items` du compte |
