@@ -222,7 +222,7 @@ Exemple (inventaire de l'utilisateur de la session) :
 curl 'http://localhost:3000/collection/items'   -H "Authorization: Bearer $SESSION_TOKEN"
 ```
 
-### `GET /collection/valuation` — disponible
+### `GET /collection/valuation` — disponible (devise supposée, voir A28)
 
 Estimation de toute la collection de l'utilisateur (contrat : `docs/api/valuation-contract.md` du frontend).
 Sans session valide : `401`. Réponse `200` : `{ currency, estimatedAt, total, items }`.
@@ -234,7 +234,8 @@ Sans session valide : `401`. Réponse `200` : `{ currency, estimatedAt, total, i
 - Chaque ligne (une carte et une finition) porte soit `price { amount, source, referencedAt }` (prix `market`
   TCGplayer de la finition possédée), soit `missingReason: "unknown"`. Ce motif unique couvre une carte personnelle,
   une extension tcgdex (sans prix) et une carte jamais synchronisée avec un prix : le contrat de l'app n'en connaît
-  pas d'autre. Ajouter des motifs changerait le contrat de l'app : à décider avec le client et le frontend (A28).
+  pas d'autre. Trois motifs sont envisagés (carte personnelle, source sans prix, pas encore synchronisée) ; les ajouter n'est pas bloquant pour la validation client. Cela changerait le contrat de l'app : à décider avec le client et le frontend (A28).
+- Pas de pagination : le contrat de l'app lit la réponse en une fois, une ligne par carte et finition possédées (même volume que l'inventaire). Core fait le calcul en une requête sur la base. Si la taille pose problème, une pagination serait un changement de contrat à décider avec le frontend (A28).
 - `total` = somme de `amount × quantity` des seules lignes avec prix, calculée sans arrondi intermédiaire ; `null`
   s'il n'y en a aucune. Un prix inconnu n'est jamais zéro.
 

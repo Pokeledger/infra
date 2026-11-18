@@ -149,7 +149,7 @@ Origine : Q# = réponse client ([05](05-decisions-client.md)) ; EF/EN = exigence
 | ID | Règle | Statut |
 |---|---|---|
 | RM-PRI-01 | Le prix d'une possession est le prix `market` TCGplayer **de sa finition** : `normal` = `normal`, `holo` = `holofoil`, `reverse` = `reverseHolofoil`. Les autres variantes TCGplayer sont ignorées. Une variante absente = prix manquant. | 🟡 À valider (A28) |
-| RM-PRI-02 | Un prix manquant n'est **jamais zéro** : la ligne est signalée (`missingReason`) et exclue du total. Sans aucun prix, le total est `null`. Cartes personnelles et extensions tcgdex : jamais de prix. | 🟡 À valider (A28) |
+| RM-PRI-02 | Un prix manquant n'est **jamais zéro** : la ligne est signalée (`missingReason`) et exclue du total. Sans aucun prix, le total est `null`. Pas de prix, donc `missingReason` : carte personnelle, extension tcgdex, ou carte sans ligne dans `card_prices` (jamais synchronisée avec un prix). | 🟡 À valider (A28) |
 | RM-PRI-03 | Le total = somme de `prix × quantité` des lignes avec prix, sans arrondi intermédiaire. Une seule devise par réponse. | 🟡 À valider (A28) |
 | RM-PRI-04 | Chaque prix garde sa date (`referencedAt`). L'âge du plus ancien prix est le plus petit `referencedAt` des lignes ; `estimatedAt` est l'heure de la requête. Aucun âge maximal n'est fixé. | 🟡 À valider (A28) |
 | RM-PRI-05 | Core lit les prix dans notre base (écrits par catalog-sync) ; il ne contacte jamais Cardex. Une panne de la source ne fait pas échouer la route. | ✅ |
