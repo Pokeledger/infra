@@ -14,6 +14,12 @@ listés dans [repos.txt](repos.txt), clonés dans `./services/`.
 Prérequis : Docker + Docker Compose v2, `git`, accès SSH au workspace
 Bitbucket `cstjean` (pour cloner les services).
 
+Les clones utilisent `ssh.bitbucket.org`. Avant la première synchronisation, vérifier
+la clé d'hôte selon [les empreintes Bitbucket](https://support.atlassian.com/bitbucket-cloud/docs/configure-ssh-and-two-step-verification/),
+puis lancer `ssh -T git@ssh.bitbucket.org` pour l'accepter. La synchronisation
+redirige aussi les anciennes URL SSH Bitbucket des clones existants, sans modifier
+leurs remotes ; les autres commandes Git nécessitent encore leur mise à jour.
+
 ```bash
 ./start-all.sh            # clone/maj des repos + démarre tous les services prêts
 ./start-all.sh --flush    # idem, puis supprime les clones inutiles (images déjà construites)

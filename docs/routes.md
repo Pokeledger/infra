@@ -1,18 +1,22 @@
 # Routes API
 
-Ce document est un début de référence. Core et Auth sont deux services
-distincts : les routes d'inscription et de connexion relèvent d'Auth, pas de
-Core.
+Core et Auth sont deux services distincts : les routes d'inscription et de
+connexion relèvent d'Auth, pas de Core. Les routes Core disponibles ci-dessous
+correspondent au code présent dans le dépôt `pokeledger-core-api` local ; elles
+ne présument pas de leur présence sur une autre branche ou dans un déploiement.
 
 États utilisés : **disponible** (implémentée), **temporaire** (développement
 uniquement), **proposition** ou **prévue** (non implémentée, contrat à confirmer).
 
-L'authentification des routes métier de Core (inventaire, classeurs) utilise un
+L'authentification des routes métier de Core (cartes, inventaire, classeurs) utilise un
 jeton de session opaque fourni par Auth dans l'en-tête
 `Authorization: Bearer <jeton>`, et non un JWT. En production, Core vérifie cette
 session en lecture seule dans `auth.sessions` ; sans jeton valide, la réponse est
 `401 UNAUTHORIZED`. Hors production, un faux fournisseur de sessions sert au
-développement (voir le README de Core).
+développement pour les cartes, extensions, possessions et classeurs. En revanche,
+`POST /catalog/verify` et les routes `/admin/catalog/sync` utilisent une garde
+distincte qui consulte `auth.sessions` même hors production ; les jetons fictifs
+ne suffisent pas sans session correspondante en base.
 
 Les exemples utilisent les ports locaux par défaut de Core (`3000`) et d'Auth
 (`3001`). Remplacez les valeurs entre `<...>` par vos propres données de
@@ -44,16 +48,13 @@ curl 'http://localhost:3000/health/live'
 
 ## Routes Core — catalogue
 
-Les deux routes exigent `Authorization: Bearer <jeton>` (`401` sinon) et lisent le catalogue **local**
+Ces routes exigent `Authorization: Bearer <jeton>` (`401` sinon) et lisent le catalogue **local**
 (`catalog.cards`), jamais Cardex. Elles donnent accès aux cartes officielles et aux cartes locales du
 compte ; une carte absente ou d'un autre compte répond `404`.
 
-> **État.** `GET /cards` a d'abord été une route de développement sans session (PR 23 de Core l'a
-> protégée par la session). Le chemin `catalog/cards`, les filtres communs avec l'inventaire et la forme de
-> réponse d'Android sont dans les PR 24 et 25 de `pokeledger-core-api` (**en revue** au 2026-11-11). Tant
-> qu'elles ne sont pas fusionnées, `develop` répond encore `[{ "id" }]` sur `GET /cards`. L'ancien chemin
-> `GET /cards` est **retiré** par la PR 25. Contrat de référence : `docs/api/inventory.md` du frontend ;
-> détails côté Core : `docs/api-inventaire.md`.
+Les chemins `/catalogue/cards`, `/catalogue/cards/match` et `/catalogue/cards/:id`
+sont des alias de leurs équivalents `/catalog/cards`. L'ancien chemin `GET /cards`
+n'est pas enregistré.
 
 ### `GET /catalog/cards`
 
@@ -73,6 +74,9 @@ Liste paginée du catalogue, triée par identifiant de carte.
 Un paramètre inconnu, répété ou **vide** (`name=`) donne `400`. Les filtres de possession (`finish`,
 `quantity`, `minQuantity`, `doublesOnly`) n'existent que sur l'inventaire. Ce sont les mêmes critères et la même
 condition SQL que `GET /collection/items` (un seul code, `src/cards/card-criteria.ts`).
+La liste accepte aussi `collectorNumber` et `pokedexNumber` pour compatibilité
+avec la recherche de scan décrite ci-dessous : seuls `name`, `page` et `pageSize`
+peuvent alors les accompagner.
 
 Réponse `200` (forme lue par l'application Android) :
 
@@ -109,8 +113,23 @@ trois sont proposées (RM-INV-03). Aucun résultat donne `items: []` et `total: 
 
 ```sh
 curl 'http://localhost:3000/catalog/cards?name=pika&pageSize=10' \
-  -H "Authorization: Bearer $TOKEN"
+  -H "Authorization: Bearer $SESSION_TOKEN"
 ```
+
+### `GET /catalog/cards/match`
+
+Recherche les correspondances d'un scan dans le catalogue local et renvoie une
+page `{ items, page, pageSize, total }`. Paramètres acceptés : `name`,
+`collectorNumber` au format `numéro/total`, `pokedexNumber` (entier de 1 à
+1500), `page` et `pageSize`. Sans critère, la page est vide. Le numéro de
+collection et le numéro Pokédex sont distincts.
+
+### `GET /sets`
+
+Liste les extensions du catalogue local, y compris celles sans carte, sans
+pagination : `{ items: [{ id, name, printedTotal, supported }] }`. `supported`
+vaut actuellement toujours `true` et ne garantit pas que toutes les cartes de
+l'extension sont disponibles.
 
 ### `GET /catalog/cards/:cardId`
 
@@ -119,17 +138,16 @@ liste. `404` avec le code `CARD_NOT_FOUND` si elle est inconnue ou appartient à
 un identifiant vide, `.` ou `..`.
 
 ```sh
-curl 'http://localhost:3000/catalog/cards/swsh3-136' -H "Authorization: Bearer $TOKEN"
+curl 'http://localhost:3000/catalog/cards/swsh3-136' -H "Authorization: Bearer $SESSION_TOKEN"
 ```
 
 ### Pas encore dans Core (utilisé par Android)
 
-Chemins et formes décrits par `docs/api/inventory.md` du frontend, **sans route dans Core** : `GET /sets`
-(extensions, filtre Extension), `GET /pokemon` (filtre Pokémon), `GET /collection/sets` (vue « Par
+Chemins et formes décrits par `docs/api/inventory.md` du frontend, **sans route dans Core** :
+`GET /pokemon` (filtre Pokémon), `GET /collection/sets` (vue « Par
 extension »), `GET /collection/summary` (totaux), `POST /collection/local-cards` (flux `verificationId`,
-voir `POST /catalog/verify` plus bas), `PUT|DELETE /collection/items/:id/photo` et
-`PUT /collection/items/:id/cover`. Pas non plus : tri du nom par pertinence et normalisation du numéro de
-collection (`133`, `0133`, `133/165`). Suivi : points A24 à A27 de [09](09-points-ouverts.md) et tâche Jira
+voir `POST /catalog/verify` plus bas), `PUT /collection/items/:id/photo` et
+`PUT /collection/items/:id/cover`. Suivi : points A24 à A27 de [09](09-points-ouverts.md) et tâche Jira
 P2A26E1-151.
 
 ## Routes Core — inventaire et classeurs (disponibles)
@@ -147,9 +165,12 @@ position, sans quantité.
 | Route | Rôle |
 | --- | --- |
 | `POST /collection/items` | Ajouter une carte à l'inventaire (`cardId`, `finish`, `quantity`, `scanned` facultatif) ; la quantité s'additionne si la carte et la finition existent déjà. `201` pour une nouvelle possession, `200` pour un cumul, même corps (le **total**) |
-| `POST /collection/items/local` | Créer une carte locale (hors catalogue) et l'ajouter (`name`, `number`, `setId`, `finish`, `quantity`) ; refusée (`409`) si catalog-sync trouve la carte |
+| `POST /collection/items/local` | Créer ou réutiliser une carte locale et l'ajouter (`name`, `number`, `setId`, `finish`, `quantity`, `scanned` facultatif) ; une nouvelle carte est refusée (`409`) si catalog-sync la trouve |
 | `GET /collection/items` | Inventaire paginé `{ items, page, pageSize, total }`, avec `duplicates` (`quantité - 1`, par carte et finition) ; filtres `name`, `setId`, `supertype`, `rarity`, `number`, `nationalPokedexNumber`, `secret`, `cardId`, `finish`, `quantity`, `minQuantity`, `doublesOnly` ; tri `sort` = `name` (défaut), `set`, `rarity`, `quantity`, `quantity_asc` ; `page`/`pageSize` |
-| `PATCH /collection/items/:id` | Modifier la quantité (total souhaité) ou la finition ; une finition déjà présente est fusionnée (la quantité saisie remplace celle de la source avant la fusion) |
+| `PATCH /collection/items/:id` | Modifier au moins un de `quantity`, `finish`, `scanned` ; une finition déjà présente est fusionnée (la quantité saisie remplace celle de la source avant la fusion) |
+| `PUT /collection/items/:id` | Remplacer la photo personnelle : `multipart/form-data`, fichier `photo` JPEG ou PNG, 5 Mio maximum ; répond `{ "updated": true }` |
+| `GET /collection/items/:id/photo` | Récupérer les octets de la photo personnelle ; `404` si absente ou inaccessible |
+| `DELETE /collection/items/:id/photo` | Supprimer la photo personnelle ; répond `{ "deleted": true }` |
 | `DELETE /collection/items/:id` | Retirer la possession et ses liens aux classeurs ; répond `{ "id" }` |
 | `GET /binders` | Lister les classeurs de l'utilisateur (filtre `name`) |
 | `POST /binders` | Créer un classeur (`name`, `complete`) |
@@ -160,6 +181,9 @@ position, sans quantité.
 | `POST /binders/:binderId/items` | Lier une possession (`itemId`) à la fin du classeur, sans doublon |
 | `PUT /binders/:binderId/items/:itemId` | Changer la position (`position`) |
 | `DELETE /binders/:binderId/items/:itemId` | Retirer le lien, sans toucher à la quantité |
+
+L'envoi de photo utilise `PUT /collection/items/:id`, et non
+`PUT /collection/items/:id/photo`.
 
 Finitions : `normal`, `holo`, `reverse` seulement (RM-INV-03). Quantité : entier de 1 à
 2 147 483 647 (RM-INV-13 : aucun plafond arbitraire, seulement la limite d'un entier 32 bits).
@@ -198,67 +222,33 @@ Exemple (inventaire de l'utilisateur de la session) :
 curl 'http://localhost:3000/collection/items'   -H "Authorization: Bearer $SESSION_TOKEN"
 ```
 
-## Routes Core — vérification et synchronisation du catalogue (disponibles)
+## Routes Core — vérification et synchronisation (disponibles)
 
-Ces trois routes sont dans Core 0.1.0. Elles passent par Redis : Core enfile un job, catalog-sync le traite et écrit dans notre base. Core n'appelle jamais Cardex. Toutes exigent une session valide (`Authorization: Bearer <jeton>`) ; sans session, la réponse est `401`.
+Ces routes exigent une session en base ; les routes administrateur exigent aussi
+le rôle `admin` (`403` sinon). Core communique avec catalog-sync par Redis et
+ne contacte jamais Cardex directement.
 
-### `POST /catalog/verify`
+| Route | Corps ou réponse |
+| --- | --- |
+| `POST /catalog/verify` | Corps : `{ "type": "card", "id": "swsh3-136" }`, `{ "type": "set", "id": "swsh3" }` ou `{ "type": "card", "criteria": { "setId": "swsh3", "name": "Eevee", "number": "136" } }`. Réponse `201` : `{ "status": "found", "id": "..." }`, `{ "status": "absent" }` ou `{ "status": "unavailable" }` |
+| `POST /admin/catalog/sync` | Corps JSON `{ "mode": "full" }` ou `{ "mode": "incremental" }` ; réponse `202` : `{ "runId": "..." }` |
+| `GET /admin/catalog/sync/:id` | Réponse `200` : état et bilan du travail identifié par `runId` ; `404` si inconnu |
 
-Demande à catalog-sync, via un job Redis `verify`, de contrôler une carte ou un set sur Cardex.
-
-Corps, au choix :
-
-```json
-{ "type": "card", "id": "base1-1" }
-{ "type": "set", "id": "base1" }
-{ "type": "card", "criteria": { "setId": "base1", "name": "Alakazam", "number": "1" } }
-```
-
-Tout autre corps donne `400`. Réponse `201`, avec un `status` :
-
-- `found` (avec l'`id` trouvé) : l'élément existe. Un `id` déjà dans notre base répond `found` sans appeler Cardex, sauf une carte retirée du catalogue, qui est revérifiée. Un `id` inconnu localement est demandé à Cardex et, s'il existe, enregistré dans notre base (une carte avec son set). Avec `criteria`, la demande va toujours à Cardex.
-- `absent` : Cardex confirme que l'élément n'existe pas. Seul `absent` signifie « non répertoriée ».
-- `unavailable` : une panne, un délai ou un quota. Sans résultat dans le délai (environ 3 s), Core répond aussi `unavailable`.
-
-Une carte locale ne peut être créée qu'après un verdict `absent` récent.
-
-### `POST /admin/catalog/sync`
-
-Déclenche une synchronisation du catalogue. Rôle `admin` requis (`403` pour le rôle `user`).
-
-Corps : `{ "mode": "full" }` ou `{ "mode": "incremental" }`. Un mode absent ou autre donne `400`.
-
-Réponse `202 Accepted` : `{ "runId": "<jobId>-<horodatage>" }`. Core écrit tout de suite une ligne `queued` dans `catalog.sync_runs`, puis enfile le job `sync` (trois tentatives, attente croissante). Si la file est injoignable, la ligne passe à `failed` avec l'erreur `queue_unavailable`. catalog-sync écrit `catalog.sets` et `catalog.cards`, sans supprimer de carte. Le suivi se fait par polling sur `GET /admin/catalog/sync/:id`.
-
-`incremental` interroge quand même Cardex pour la liste complète des sets : il compare le nombre de cartes de chaque set et ne télécharge que les sets nouveaux ou dont le total a changé. Sur une base vide, il se comporte donc comme `full`. Sans clé API, Cardex limite à 100 requêtes par jour et par IP (`429`).
-
-### `GET /admin/catalog/sync/:id`
-
-Lit l'état d'une exécution dans `catalog.sync_runs`. Rôle `admin` requis. `404` si l'identifiant est inconnu.
-
-Réponse `200`, un objet avec ces champs :
-
-- `id` et `mode` (`full` ou `incremental`) ;
-- `status` : `queued`, `running`, `completed`, `partial` ou `failed` ;
-- `created_at`, `started_at` (vide tant que le job n'a pas démarré) et `finished_at` (vide tant qu'il n'est pas terminé) ;
-- `counters` : le bilan (`setsCreated`, `setsSkipped`, `setsFailed`, `cardsCreated`, `cardsUpdated`, `cardsUnchanged`, `cardsRetired`…) ;
-- `error` : vide s'il n'y a pas d'erreur, sinon un code (par exemple `http_error` ou `queue_unavailable`) ;
-- `checkpoint` : le point de reprise.
+Les champs de vérification sont des textes non vides d'au plus 200 caractères,
+sans espaces en bordure ; les identifiants ne peuvent être `.` ni `..`.
+`unavailable` ne signifie pas que la carte ou l'extension est absente. La lecture
+d'un travail retourne `id`, `mode`, `status`, `created_at`, `started_at`,
+`finished_at`, `counters`, `error` et `checkpoint`.
 
 ## Routes Core — prévues par l'architecture (proposition)
 
-Chemins issus de `docs/03-architecture.md` et `docs/02-regles-metier.md`. Aucune
-n'est implémentée. Toutes exigent une session valide
-(`Authorization: Bearer <jeton>`), sauf mention contraire ; une session absente
-ou expirée répond `401`. Contrats JSON, pagination et codes HTTP : à définir
-sauf mention.
+Chemins issus de `docs/03-architecture.md` et `docs/02-regles-metier.md`, non
+implémentés dans le Core local. Les contrats restent à définir.
 
 ### `POST /catalog/match` — proposition
 
-Recherche dans le catalogue local à partir des informations reconnues par OCR.
-Core n'appelle pas Cardex. Au plus 10 candidats au premier résultat. La
-recherche ne crée jamais de possession. Carte introuvable en local : enchaîner
-avec `POST /catalog/verify`.
+Cette proposition n'est pas enregistrée ; la recherche de scan disponible est
+`GET /catalog/cards/match`, décrite plus haut.
 
 ### `POST /import/preview` — proposition
 

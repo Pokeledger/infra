@@ -14,7 +14,7 @@ Quand un point est tranché : le retirer d'ici, l'écrire dans [02](02-regles-me
 
 | # | Point | Qui décide | Règles | Recommandation (non actée) |
 |---|---|---|---|---|
-| A1 | Complétion d'un set : **toutes les finitions** ou **une** par carte ? | Client | RM-GOL-11 | Une finition par carte (plus simple) + option « complet par finition » plus tard — à valider |
+| A1 | Complétion d'un set : **toutes les finitions** ou **une** par carte ? | Client | RM-GOL-11 | **Règle provisoire appliquée** dans Core (PR n°26) et le frontend : **toutes les finitions additionnées** (PO, 2026-11-13). Le calcul est isolé (`goal-view.ts`) : si le client choisit une finition par carte, seul le calcul de « atteinte » change, pas le format — à valider avec le client |
 | A2 | Visibilité des extensions : seulement après scan, ou tout le catalogue ? Délai pour un nouveau set ? | Client | RM-CAT-08/10 | Suivre la note client (découverte par scan) pour la vue collection ; catalogue global consultable |
 | A3 | Format d'échange + preuve de compatibilité avec une app externe | Équipe (RU15/16) | RM-IMX-02 | **Recherche faite le 2026-10-31** (sources ci-dessous) : aucun standard universel. Proposition : « PokeLedger CSV v1 » UTF-8 avec clés lisibles (set, numéro de collection, nom, finition, quantité) + `cardex_id`. À **prouver** en important/exportant un vrai fichier d'une app de référence |
 | A4 | Politique de **modifications simultanées** (multi-appareils) | Équipe/architecture | RM-ACC-13 | Incréments atomiques pour les quantités ; versionnage optimiste ailleurs |

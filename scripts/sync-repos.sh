@@ -6,6 +6,13 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p services
 
+git() {
+  command git \
+    -c url.git@ssh.bitbucket.org:.insteadOf=git@bitbucket.org: \
+    -c url.ssh://git@ssh.bitbucket.org/.insteadOf=ssh://git@bitbucket.org/ \
+    "$@"
+}
+
 while read -r name url branch; do
   [[ -z "${name:-}" || "$name" == \#* ]] && continue
   if [[ "${NO_FRONT:-0}" == "1" && "$name" == "pokeledger-frontend" ]]; then
