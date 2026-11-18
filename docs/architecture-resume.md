@@ -22,7 +22,7 @@
 1. L'app parle **seulement** à Auth et Core.
 2. **Core ne parle jamais à Cardex.** Seul catalog-sync lui parle (via Redis).
 3. Core lit le catalogue dans **notre base**, pas sur Cardex.
-4. Core vérifie le token dans `auth.sessions` (lecture seule) : on y trouve l'utilisateur et son rôle (user ou admin).
+4. Core vérifie le token dans `auth.sessions` (lecture seule) : on y trouve l'utilisateur, son pseudo et son rôle (user ou admin).
 5. Un schéma Postgres par domaine ; **seul Auth** touche `auth`.
 6. Import/export = un module de Core (pas de service séparé).
 

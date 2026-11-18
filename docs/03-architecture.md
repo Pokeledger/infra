@@ -116,7 +116,7 @@ créées par Core, les privilèges par défaut accordent à catalog-sync lecture
 ### 5.1 Connexion
 ```
 App ──login──► Auth ──crée une ligne dans auth.sessions──► token opaque ──► App
-App ──Bearer token──► Core ──SELECT auth.sessions (hash du token)──► user_id + role
+App ──Bearer token──► Core ──SELECT auth.sessions (hash du token)──► user_id + username + role
 ```
 
 ### 5.2 Synchronisation du catalogue
@@ -187,10 +187,11 @@ Table `auth.sessions` (propriété d'Auth) :
 |---|---|
 | `token_hash` | SHA-256 du token (clé unique) |
 | `user_id` | UUID de l'utilisateur (= `user_id` partout) |
+| `username` | pseudo du compte (3 à 20 caractères), copie immuable de `auth.users.username` faite par Auth à la création de la session ; jamais le courriel |
 | `role` | `user` \| `admin` (copie de `auth.users.role`) |
 | `expires_at` | expiration (durée choisie et documentée par Auth) |
 
-- **Core** : `SELECT user_id, role FROM auth.sessions WHERE token_hash = $1 AND expires_at > now()`. Rien trouvé ⇒ 401.
+- **Core** : `SELECT user_id, username, role FROM auth.sessions WHERE token_hash = $1 AND expires_at > now()`. Rien trouvé ⇒ 401. Core obtient le pseudo par la session : il ne lit jamais `auth.users` ni le courriel.
 - **Core n'écrit jamais** dans `auth.*` et ne lit **que** `auth.sessions`.
 - **Droit SQL** : `01-init.sh` donne `USAGE` sur le schéma `auth` à `core_svc` ; la migration d'Auth doit ajouter `GRANT SELECT ON auth.sessions TO core_svc;` (le script d'init ne peut pas, la table n'existe pas encore).
 - **Logout / suppression de compte / mot de passe réinitialisé** : Auth supprime la ou les lignes ⇒ accès coupé immédiatement.
