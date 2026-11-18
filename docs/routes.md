@@ -222,6 +222,28 @@ Exemple (inventaire de l'utilisateur de la session) :
 curl 'http://localhost:3000/collection/items'   -H "Authorization: Bearer $SESSION_TOKEN"
 ```
 
+### `GET /collection/valuation` — disponible (devise supposée, voir A28)
+
+Estimation de toute la collection de l'utilisateur (contrat : `docs/api/valuation-contract.md` du frontend).
+Sans session valide : `401`. Réponse `200` : `{ currency, estimatedAt, total, items }`.
+
+- `currency` vaut toujours `USD`. Cardex n'indique pas la devise : elle est **supposée**, pas confirmée (A28). Le
+  contrat de l'app exige un code ISO 4217 : renvoyer `null` ou un champ en plus changerait ce contrat. Le choix est posé au client dans A28.
+- `estimatedAt` est l'heure de la requête. L'âge de chaque prix est dans `referencedAt` de sa ligne : les dates
+  peuvent différer d'une ligne à l'autre ; le plus ancien est le plus petit `referencedAt` (RM-PRI-04).
+- Chaque ligne (une carte et une finition) porte soit `price { amount, source, referencedAt }` (prix `market`
+  TCGplayer de la finition possédée), soit `missingReason: "unknown"`. Ce motif unique couvre une carte personnelle,
+  une extension tcgdex (sans prix) et une carte jamais synchronisée avec un prix : le contrat de l'app n'en connaît
+  pas d'autre. Trois motifs sont envisagés (carte personnelle, source sans prix, pas encore synchronisée) ; les ajouter n'est pas bloquant pour la validation client. Cela changerait le contrat de l'app : à décider avec le client et le frontend (A28).
+- Pas de pagination : le contrat de l'app lit la réponse en une fois, une ligne par carte et finition possédées (même volume que l'inventaire). Core fait le calcul en une requête sur la base. Si la taille pose problème, une pagination serait un changement de contrat à décider avec le frontend (A28).
+- `total` = somme de `amount × quantity` des seules lignes avec prix, calculée sans arrondi intermédiaire ; `null`
+  s'il n'y en a aucune. Un prix inconnu n'est jamais zéro.
+
+Panne de la source : Core ne lit que `catalog.card_prices` dans notre base. Il n'appelle ni Cardex ni Redis, donc une
+panne de Cardex ou de catalog-sync ne fait pas échouer la route : elle renvoie les derniers prix connus (leur
+`referencedAt` montre leur âge) ou `unknown`. `GET /collection/items` reste disponible dans tous les cas.
+Voir A28 dans [09](09-points-ouverts.md).
+
 ## Routes Core — vérification et synchronisation (disponibles)
 
 Ces routes exigent une session en base ; les routes administrateur exigent aussi
