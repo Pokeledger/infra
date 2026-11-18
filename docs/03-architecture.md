@@ -123,7 +123,7 @@ App ──Bearer token──► Core ──SELECT auth.sessions (hash du token)�
 ```
 Cron (nuit) ─┐
 Admin ───────┴─► Core ──job `sync`──► Redis ──► catalog-sync ──► Cardex
-POST /admin/catalog/sync?mode=…                      │
+POST /admin/catalog/sync {mode}                      │
                                                      ▼ écrit
                                    catalog.sets / cards / sync_runs
 Admin ──GET /admin/catalog/sync/:id──► Core ──lit──► catalog.sync_runs
