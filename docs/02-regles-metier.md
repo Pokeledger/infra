@@ -115,11 +115,11 @@ Origine : Q# = réponse client ([05](05-decisions-client.md)) ; EF/EN = exigence
 | RM-GOL-04 | Une carte **non possédée** peut être recherchée **sans créer de possession** ni de stock fictif. | ✅ Q16 |
 | RM-GOL-05 | Une carte peut figurer dans **plusieurs objectifs** ; chacun calcule sa progression **indépendamment** ; **aucune réservation** ni multiplication de stock. | ✅ Q21 |
 | RM-GOL-06 | Par carte : `acquis = min(possédé, cible)` ; `manquant = max(cible − possédé, 0)`. Progression totale ∈ [0 %, 100 %]. | ✅ |
-| RM-GOL-07 | Règle d'un **objectif vide** (0 carte) : documentée, affichage explicite. | 🟡 à écrire |
-| RM-GOL-08 | Doublon d'une même carte **dans** un objectif : règle documentée, **pas de double comptage**. | 🟡 à écrire |
+| RM-GOL-07 | Un **objectif vide** (0 carte) est **valide** (`targets: []`) : sa progression vaut zéro et l'écran l'affiche explicitement, **sans pourcentage**. | ✅ 2026-11-17 |
+| RM-GOL-08 | Une même carte ne figure **qu'une fois** dans un objectif. Un doublon est **refusé** (`400 DUPLICATE_CARD`), jamais fusionné ni additionné : **pas de double comptage**. Pour viser plus d'exemplaires, on augmente la quantité cible. La base de données impose l'unicité (objectif + carte). | ✅ 2026-11-17 |
 | RM-GOL-09 | Les **secrètes** sont **séparées** du set de base dans les objectifs d'extension et **n'entrent pas** dans son %. Un objectif peut toutefois les rechercher explicitement. | ✅ Q8 |
-| RM-GOL-10 | Les **cartes locales** n'augmentent pas la complétion d'une extension officielle. | ✅ |
-| RM-GOL-11 | Complétion d'un set : exige-t-elle **toutes les finitions** ou **une** finition par carte ? | ❓ |
+| RM-GOL-10 | Les **cartes locales** n'augmentent pas la complétion d'une extension officielle : dans un objectif d'extension, une carte locale reste listée mais n'est **pas comptée** dans la progression. | ✅ |
+| RM-GOL-11 | Complétion d'un set : exige-t-elle **toutes les finitions** ou **une** finition par carte ? **Règle provisoire appliquée** (Core et frontend) : les exemplaires de **toutes les finitions s'additionnent** (décision de la PO relayée par le contrat du frontend du 2026-11-13). | ❓ provisoire, à confirmer avec le client |
 | RM-GOL-12 | Toute modification d'inventaire (ajout, retrait, changement de finition) **recalcule** la progression à la lecture suivante. | ✅ |
 
 ## RM-HIS — Historique (EF08, Q22, Q23, Q25)
