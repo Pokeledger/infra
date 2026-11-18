@@ -225,10 +225,22 @@ curl 'http://localhost:3000/collection/items'   -H "Authorization: Bearer $SESSI
 ### `GET /collection/valuation` — disponible
 
 Estimation de toute la collection de l'utilisateur (contrat : `docs/api/valuation-contract.md` du frontend).
-Réponse `200` : `{ currency, estimatedAt, total, items }`. `currency` vaut `USD`. Chaque ligne (carte et
-finition) porte soit `price { amount, source, referencedAt }` (prix `market` TCGplayer de la finition possédée),
-soit `missingReason: "unknown"`. `total` est la somme exacte des seules lignes avec prix, `null` s'il n'y en a aucune.
-Un prix inconnu n'est jamais zéro. Core lit `catalog.card_prices` (écrite par catalog-sync) ; il n'appelle jamais Cardex.
+Sans session valide : `401`. Réponse `200` : `{ currency, estimatedAt, total, items }`.
+
+- `currency` vaut toujours `USD`. Cardex n'indique pas la devise : elle est **supposée**, pas confirmée (A28). Le
+  contrat de l'app exige un code ISO 4217 ; Core n'invente donc aucun champ en plus.
+- `estimatedAt` est l'heure de la requête. L'âge de chaque prix est dans `referencedAt` de sa ligne : les dates
+  peuvent différer d'une ligne à l'autre.
+- Chaque ligne (une carte et une finition) porte soit `price { amount, source, referencedAt }` (prix `market`
+  TCGplayer de la finition possédée), soit `missingReason: "unknown"`. Ce motif unique couvre une carte personnelle,
+  une extension tcgdex (sans prix) et une carte jamais synchronisée avec un prix : le contrat de l'app n'en connaît
+  pas d'autre. Le détail par cause est à proposer au client (A28).
+- `total` = somme de `amount × quantity` des seules lignes avec prix, calculée sans arrondi intermédiaire ; `null`
+  s'il n'y en a aucune. Un prix inconnu n'est jamais zéro.
+
+Panne de la source : Core ne lit que `catalog.card_prices` dans notre base. Il n'appelle ni Cardex ni Redis, donc une
+panne de Cardex ou de catalog-sync ne fait pas échouer la route : elle renvoie les derniers prix connus (leur
+`referencedAt` montre leur âge) ou `unknown`. `GET /collection/items` reste disponible dans tous les cas.
 Voir A28 dans [09](09-points-ouverts.md).
 
 ## Routes Core — vérification et synchronisation (disponibles)
