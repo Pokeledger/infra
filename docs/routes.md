@@ -222,6 +222,15 @@ Exemple (inventaire de l'utilisateur de la session) :
 curl 'http://localhost:3000/collection/items'   -H "Authorization: Bearer $SESSION_TOKEN"
 ```
 
+### `GET /collection/valuation` — disponible
+
+Estimation de toute la collection de l'utilisateur (contrat : `docs/api/valuation-contract.md` du frontend).
+Réponse `200` : `{ currency, estimatedAt, total, items }`. `currency` vaut `USD`. Chaque ligne (carte et
+finition) porte soit `price { amount, source, referencedAt }` (prix `market` TCGplayer de la finition possédée),
+soit `missingReason: "unknown"`. `total` est la somme exacte des seules lignes avec prix, `null` s'il n'y en a aucune.
+Un prix inconnu n'est jamais zéro. Core lit `catalog.card_prices` (écrite par catalog-sync) ; il n'appelle jamais Cardex.
+Voir A28 dans [09](09-points-ouverts.md).
+
 ## Routes Core — vérification et synchronisation (disponibles)
 
 Ces routes exigent une session en base ; les routes administrateur exigent aussi

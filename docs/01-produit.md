@@ -59,7 +59,7 @@ recherches).
 |---|---|---|
 | FA01 | Profil personnalisable (pseudonyme prioritaire, photo reportable) | Sous réserve de capacité |
 | FA02 | Amis + consultation **autorisée**, lecture seule, des collections/stats | Après les obligations ; rien de public par défaut |
-| FA03 | Prix et valeur de collection | Reporté ; fournisseur de prix non validé |
+| FA03 | Prix et valeur de collection | Implémenté en proposition (P2A26E1-49) : prix `market` TCGplayer lus par catalog-sync via Cardex, par finition, en USD ; fournisseur et devise **à valider par le client** (voir A28) |
 | UI | Thèmes Eeveelutions (9, Évoli par défaut, Aquali plus foncé que Givrali) | Selon capacité |
 | Option | Graphique temporel de la collection | Selon capacité, alimenté par l'historique |
 

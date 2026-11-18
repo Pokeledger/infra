@@ -73,7 +73,7 @@ Une base `pokeledger`, **un schéma par domaine**, **un rôle par service**
 
 ```
 auth        ← Auth seul          : users (+ role), sessions, secrets de récupération
-catalog     ← Core + catalog-sync: sets, cards, sync_runs, (extensions découvertes par compte)
+catalog     ← Core + catalog-sync: sets, cards, card_prices (prix par finition, écrits par catalog-sync), sync_runs, (extensions découvertes par compte)
 collection  ← Core               : items, binders, binder_cards
 goals       ← Core               : goals, goal_targets
 history     ← Core               : events, import_batches
