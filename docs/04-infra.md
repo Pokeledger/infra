@@ -65,6 +65,7 @@ Les services écoutent sur `PORT=3000` **dans** le conteneur ; seul le port hôt
 | `CATALOG_SYNC_DB_PASSWORD`                              | Rôle `catalog_sync_svc`                                                    | idem                                                                           |
 | `CARDEX_BASE_URL`, `CARDEX_API_KEY`                     | API catalogue — **catalog-sync seulement** (Core ne parle jamais à Cardex) | Clé reçue par courriel via `POST /api/keys/register` ; **ne jamais committer** |
 | `CARDEX_EXTRA_SECRET_RARITIES`                          | **Facultatif** : **ajoute** des raretés à la liste fixe des raretés « secrètes » (RM-CAT-05), sans la remplacer — **catalog-sync seulement** | Laisser vide en usage normal (liste dans `secret-rarities.ts` de catalog-sync). Une synchro **complète** est nécessaire après un changement (la synchro incrémentale ignore les sets inchangés) |
+| `CORE_PUBLIC_URL` | Base des URL absolues de photos (`photoUrl`) que **Core** renvoie pour les photos de possession | Même base que `CORE_BASE_URL` de l'application (`http://10.0.2.2:3000` sur émulateur, `https://…` en production). Absente ou invalide : `photoUrl` vaut `null` et l'application n'affiche aucune photo personnelle, sans erreur. Utilisée par Core depuis le ticket P2A26E1-171 |
 | `POSTGRES_PORT`, `ADMINER_PORT`, `REDIS_PORT`, `CORE_PORT`, `AUTH_PORT` | Ports hôte | Changer si conflit local ; Adminer est lié à `127.0.0.1` |
 
 
