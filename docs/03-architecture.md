@@ -17,6 +17,7 @@
               │ :3001      │  │ :3000                        │
               │ comptes,   │  │ catalog · collection · goals │
               │ sessions   │  │ history · import/export      │
+              │            │  │ profils · amis · échanges    │
               └─────┬──────┘  │ routes /admin (rôle admin)   │
                     │         └───────┬─────────────┬────────┘
                     │                 │ jobs        │ lit / écrit
@@ -63,6 +64,9 @@
 | `collection` | Inventaire, doubles, classeurs | RM-INV, RM-BND |
 | `goals` | Objectifs/wishlist, progression | RM-GOL |
 | `history` | Journal, statistiques | RM-HIS, RM-STA |
+| `profiles`, `social`, `friends` | Profil du compte et avatar, recherche de comptes, demandes d'ami, amis, règle « qui voit quoi » | RM-SOC-01 à 04, RM-SEC-04/06 |
+| `trade-offers` | Offres d'échange sur ses possessions, lecture selon la visibilité | RM-SOC-05 |
+| `trade-proposals` | Propositions d'échange, acceptation, contact des participants | RM-SOC-06 à 08 |
 | `import-export` | Aperçu/application d'import, export | RM-IMX |
 | `auth-guard` | Guard de session (lit `auth.sessions`) + garde de rôle `admin` | RM-ACC-14/15 |
 
@@ -74,7 +78,7 @@ Une base `pokeledger`, **un schéma par domaine**, **un rôle par service**
 ```
 auth        ← Auth seul          : users (+ role), sessions, secrets de récupération
 catalog     ← Core + catalog-sync: sets, cards, card_prices (prix par finition, écrits par catalog-sync), sync_runs, (extensions découvertes par compte)
-collection  ← Core               : items, binders, binder_cards
+collection  ← Core               : items, binders, binder_cards, profiles, friend_requests, friendships, trade_offers, trade_proposals, trade_proposal_cards
 goals       ← Core               : goals, goal_targets
 history     ← Core               : events, import_batches
 ```
@@ -89,6 +93,10 @@ Le schéma `catalog` appartient à `core_svc`, qui continue d'exécuter ses prop
 `catalog_sync_svc` a `USAGE` et `CREATE` sur `catalog` ; les tables qu'il crée lui appartiennent.
 Les privilèges par défaut accordent à Core `SELECT` seulement sur ces tables. Pour les tables
 créées par Core, les privilèges par défaut accordent à catalog-sync lecture et écriture.
+
+Marketplace (migrations de Core dans `collection`) : `profiles.id` est l'identifiant du compte Auth,
+**sans clé étrangère** vers `auth.users` ; une amitié est **une ligne** par paire (`user_low_id < user_high_id`) ;
+`trade_proposal_cards` garde un instantané des cartes proposées en retour. Aucune de ces tables ne modifie `items`.
 
 ### À modéliser (T01 / P2A26E1-135) — liste de besoins, détail à venir
 
@@ -175,6 +183,17 @@ App ─► Auth /forgot (réponse neutre) ─► courriel avec secret (expirant,
 App ─► Auth /reset (secret + nouveau mot de passe) ─► ancien mot de passe invalide
 ```
 Limitation de débit : à définir par le repo Auth (proposition : par IP en mémoire + par compte en base).
+
+### 5.7 Marketplace d'échange (Core)
+```
+Compte A ─► POST /trade-offers {itemId, quantity ≤ stock} ─► offre active (le stock ne bouge pas)
+Compte B ─► GET /trade-offers ─► voit l'offre si le profil de A est public ou si B est ami de A
+Compte B ─► POST /trade-proposals {offerId, quantity, offeredItems?} ─► proposition « en attente »
+Compte A ─► accept | reject {expectedRevision} ─► Core relit l'offre et les stocks des deux comptes
+A et B ─► GET /trade-proposals/:id/contact ─► messages de contact, seulement si « acceptée »
+```
+Core lit les profils dans `collection.profiles` (le pseudo vient de la session, jamais de `auth.users`) et ne
+parle ni à catalog-sync ni à Cardex dans ce flux. Règles : RM-SOC-01 à 08.
 
 ## 6. Contrat de session (remplace le JWT)
 

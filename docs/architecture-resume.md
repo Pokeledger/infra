@@ -15,7 +15,7 @@
 
 ## 3 services
 - **Auth**: comptes, connexion, mot de passe oublié, crée les sessions.
-- **Core**: tout le métier (catalogue, inventaire, classeurs, objectifs, historique, import/export).
+- **Core**: tout le métier (catalogue, inventaire, classeurs, objectifs, historique, import/export, profils, amis, offres et propositions d'échange).
 - **catalog-sync**: synchronise le catalogue depuis Cardex.
 
 ## Règles à retenir
@@ -31,5 +31,6 @@
 - **Synchro catalogue**: cron ou admin → Core → Redis → catalog-sync → Cardex → base.
 - **Scan**: OCR → Core cherche en base. Introuvable ? Core demande à catalog-sync de vérifier sur Cardex → `found`, `absent` ou `unavailable`.
 - **Import**: aperçu → confirmation → un seul événement « Import ».
+- **Échange**: offre sur une possession → proposition d'un autre compte → acceptation → contact des deux participants. Aucun stock ne bouge.
 
 Détails : `docs/03-architecture.md`
