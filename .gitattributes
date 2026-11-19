@@ -1,2 +1,1 @@
-# Les scripts shell doivent rester en LF, sinon Postgres (01-init.sh) et start-all.sh cassent sur un clone Windows.
-*.sh text eol=lf
+* text=auto eol=lf
