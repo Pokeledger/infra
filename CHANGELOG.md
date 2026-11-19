@@ -7,7 +7,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 Préversion de développement, pas la version finale. Limites connues : aucun serveur déployé ni HTTPS ; secrets d'exemple dans la pile ; catalogue partiel (10 extensions refusées par la synchro Cardex) ; non vérifié sur appareil réel ni au-delà de 1 000 cartes.
 
-Pile Docker complète avec migrations ordonnées, contrat de session documenté, hôte SSH corrigé. Limites : `postgres/init/01-init.sh` casse sur un clone Windows (CRLF) ; `repos.txt` exige une clé SSH.
+Pile Docker complète avec migrations ordonnées, contrat de session documenté, hôte SSH corrigé. Limite : `repos.txt` exige une clé SSH.
 
 ## [0.1.0] - 2026-11-12
 
