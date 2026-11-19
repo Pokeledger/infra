@@ -28,6 +28,12 @@
 | **Lot d'import** | Un fichier confirmé ; idempotent ; un seul événement. | – |
 | **Aperçu (preview)** | Simulation d'import **sans écriture**. | Apply |
 | **Fusion (merge)** | `final = existant + importé`. Jamais d'écrasement. | Remplacement |
+| **Profil** | Identité publique d'un compte dans Core (même identifiant que le compte Auth) : pseudo, nom affiché, avatar, visibilité, message de contact. | Compte Auth, courriel |
+| **Visibilité** | `public` (vu de tout compte connecté) ou `private` (vu des amis seulement), privé par défaut. Ne concerne ni l'inventaire ni les quantités. | Consentement à consulter une collection (RM-SEC-05, non livré) |
+| **Ami** | Relation entre deux comptes créée par une demande d'ami acceptée. | – |
+| **Offre d'échange** | Déclaration, par le propriétaire, qu'une quantité d'une de ses possessions est disponible. Ne modifie pas le stock. | Possession |
+| **Proposition d'échange** | Demande d'un autre compte sur une offre, avec ou sans cartes en retour ; en attente, acceptée, refusée ou annulée. Ne modifie aucun stock. | Offre |
+| **Contact d'échange** | Messages de contact des deux participants, visibles seulement une fois la proposition acceptée. | Courriel |
 | **Auth / Core / catalog-sync** | Service de comptes / API métier (inclut import/export) / worker de synchronisation du catalogue. | – |
 | **Vérification (verify)** | Demande de Core à catalog-sync (job `verify`), qui interroge Cardex, quand une carte/un set est absent de la base locale ; verdict `found` / `absent` / `unavailable`. | Synchronisation |
 | **Synchronisation (sync)** | Tirage en lots du catalogue Cardex par catalog-sync ; mode `full` ou `incremental`. | Vérification |

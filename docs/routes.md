@@ -244,6 +244,24 @@ panne de Cardex ou de catalog-sync ne fait pas échouer la route : elle renvoie 
 `referencedAt` montre leur âge) ou `unknown`. `GET /collection/items` reste disponible dans tous les cas.
 Voir A28 dans [09](09-points-ouverts.md).
 
+## Routes Core — profils, amis et échanges (disponibles)
+
+Marketplace d'échange (règles : [02](02-regles-metier.md) RM-SOC). Le détail (paramètres, filtres, erreurs) est
+tenu dans [`routes.md` de Core](https://bitbucket.org/cstjean/pokeledger-core-api/src/develop/routes.md), qui fait foi. Toutes
+exigent une session.
+
+| Route | Rôle |
+|---|---|
+| `GET /profiles/me`, `PATCH /profiles/me` | Profil du compte (créé privé au premier accès), modification avec `expectedRevision` |
+| `PUT /profiles/me/avatar`, `DELETE /profiles/me/avatar`, `GET /profiles/avatars/:avatarId` | Avatar du profil |
+| `GET /profiles/:profileId`, `GET /profiles?username=` | Profil d'un autre compte (`404` si refusé), recherche par pseudo |
+| `POST /friend-requests`, `GET /friend-requests`, `POST /friend-requests/:id/accept`, `/reject` | Demandes d'ami |
+| `GET /friends`, `DELETE /friends/:profileId` | Amis |
+| `POST /trade-offers`, `GET /trade-offers`, `GET /trade-offers/:id`, `PATCH /trade-offers/:id`, `DELETE /trade-offers/:id` | Offres d'échange (le stock ne bouge jamais) |
+| `POST /trade-proposals`, `GET /trade-proposals`, `GET /trade-proposals/:id`, `POST /trade-proposals/:id/accept`, `/reject`, `/cancel`, `GET /trade-proposals/:id/contact` | Propositions d'échange et contact après acceptation |
+
+Pas dans Core : `GET /profiles/:profileId/binders` et `/binders/:binderId` (classeurs d'un autre compte), et toute route de confirmation d'un échange physique.
+
 ## Routes Core — vérification et synchronisation (disponibles)
 
 Ces routes exigent une session en base ; les routes administrateur exigent aussi

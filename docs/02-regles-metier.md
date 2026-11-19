@@ -176,9 +176,30 @@ Origine : Q# = réponse client ([05](05-decisions-client.md)) ; EF/EN = exigence
 | RM-SEC-01 | Les données de collection sont **privées par défaut** ; aucune collection **publique** par défaut. | ✅ |
 | RM-SEC-02 | Le **propriétaire** est vérifié **côté serveur** sur chaque ressource privée (pas seulement dans l'UI). Test de refus entre deux comptes obligatoire. | ✅ |
 | RM-SEC-03 | Aucun secret dans le code, les commits, les logs ; HTTPS ; session protégée sur Android. | ✅ |
-| RM-SEC-04 | *(optionnel)* Amis : relations privées au compte ; la **recherche par username** n'expose ni courriel ni donnée privée. | 🟡 |
-| RM-SEC-05 | *(optionnel)* Consultation d'une collection d'ami : **lecture seule**, paginée, **consentement explicite**, révocable ; révocation = plus d'accès. Règles exactes à confirmer avant d'ouvrir des données. | ❓ |
-| RM-SEC-06 | *(optionnel)* Profil : champs autorisés documentés ; courriel et secrets **jamais** publics ; une modification refusée n'écrase rien. | 🟡 |
+| RM-SEC-04 | *(optionnel)* Amis : relations privées au compte ; la **recherche par username** n'expose ni courriel ni donnée privée. Appliqué par RM-SOC-03 et RM-SOC-04. | ✅ |
+| RM-SEC-05 | *(optionnel)* Consultation d'une collection d'ami : **lecture seule**, paginée, **consentement explicite**, révocable ; révocation = plus d'accès. Règles exactes à confirmer avant d'ouvrir des données. **Non livré** : Core n'a aucune route de lecture de la collection ni des classeurs d'un autre compte ([09](09-points-ouverts.md) A9). | ❓ |
+| RM-SEC-06 | *(optionnel)* Profil : champs autorisés documentés ; courriel et secrets **jamais** publics ; une modification refusée n'écrase rien. Appliqué par RM-SOC-01. | ✅ |
+
+## RM-SOC — Profils, amis et échanges (FA01, FA02 ; décisions de la PO des 13 et 15 novembre 2026)
+
+Marketplace d'échange livré dans Core. Sources : contrats du frontend
+([`trades-contract.md`](https://bitbucket.org/cstjean/pokeledger-frontend/src/develop/docs/api/trades-contract.md),
+[`social-contract.md`](https://bitbucket.org/cstjean/pokeledger-frontend/src/develop/docs/api/social-contract.md),
+[`profile-contract.md`](https://bitbucket.org/cstjean/pokeledger-frontend/src/develop/docs/api/profile-contract.md))
+et code de `develop` de `pokeledger-core-api` (`src/profiles/`, `src/social/`, `src/friends/`, `src/trade-offers/`,
+`src/trade-proposals/`). Routes : `routes.md` de Core.
+
+| ID | Règle | Statut |
+|---|---|---|
+| RM-SOC-01 | **Profil** : un par compte, d'identifiant celui du compte Auth (`user_id`, pas de clé étrangère vers `auth.users`), créé à la première utilisation depuis la session. `username` = pseudo Auth, immuable ; `displayName` modifiable (1 à 20 points de code Unicode) ; `contactMessage` facultatif (500 points de code au plus, limite proposée par le frontend) ; `visibility` `public` ou `private`, **privé par défaut**. Une modification vérifie `expectedRevision` (`409 REVISION_CONFLICT`). Avatar : JPEG carré, 2 048 px et 5 Mio au plus, URL versionnée. | ✅ PO |
+| RM-SOC-02 | **Visibilité** : un profil public est vu de tout compte connecté, un profil privé de ses amis seulement, chacun voit toujours le sien. Les offres d'échange suivent la visibilité de leur propriétaire ; retirer un ami fait disparaître aussitôt ses offres privées. Un profil refusé répond `404 PROFILE_NOT_FOUND`. | ✅ PO |
+| RM-SOC-03 | **Recherche de comptes** : par sous-chaîne du `username` seulement (sans casse), jamais par nom affiché ni courriel ; le compte connecté n'y figure pas ; un profil privé non ami y apparaît avec son identité minimale (pseudo, nom affiché, avatar) et peut recevoir une demande d'ami, sans que son profil détaillé s'ouvre. | ✅ PO |
+| RM-SOC-04 | **Amis** : une demande d'ami est acceptée ou refusée par son destinataire seul ; accepter crée l'amitié (une relation entre deux comptes). Refusés : une demande à soi-même, et une demande quand les deux comptes sont déjà amis ou qu'une demande est déjà en attente dans un sens ou l'autre (`409 FRIEND_REQUEST_ALREADY_EXISTS`). Retirer un ami supprime l'amitié. | ✅ PO |
+| RM-SOC-05 | **Offre d'échange** : posée par le propriétaire sur une de ses possessions, quantité de 1 jusqu'au stock (toutes les copies possibles). Une seule offre active par possession ; une carte personnelle (RM-CAT-12) n'est pas publiable. Créer, modifier ou retirer une offre ne modifie **jamais** le stock. Seul le propriétaire écrit ; les autres comptes ne voient que l'offre expurgée (carte, finition, quantité offerte, propriétaire : jamais la possession, le stock total, les doubles ni la photo). Une offre dont le stock est tombé sous la quantité offerte devient indisponible : seul son propriétaire la voit, pour la corriger. | ✅ PO |
+| RM-SOC-06 | **Proposition d'échange** : faite par un compte sur une offre qu'il voit et qui n'est pas la sienne, pour une quantité au plus égale à l'offre et au stock du propriétaire. Elle peut inclure des cartes proposées en retour : possessions du demandeur, cartes du catalogue, quantité au plus égale au stock, chaque possession une seule fois ; elles sont figées en instantané. Seuls le demandeur et le propriétaire de l'offre la voient (`404` pour tout autre compte). | ✅ PO |
+| RM-SOC-07 | **Transitions** : accepter ou refuser = propriétaire, proposition en attente ; annuler = demandeur si en attente, ou l'un ou l'autre une fois acceptée ; sinon `409 INVALID_TRANSITION`. Chaque transition vérifie `expectedRevision`. À l'acceptation, l'offre et les possessions des **deux** comptes sont relues (identité, carte, finition, quantité), sinon `409 OFFER_UNAVAILABLE`. **Aucune transition ne modifie un stock** : un échange ne change jamais les quantités. | ✅ PO |
+| RM-SOC-08 | **Contact** : le message de contact d'un profil n'est montré qu'aux deux participants d'une proposition **acceptée** (`403 CONTACT_NOT_AVAILABLE` sinon, y compris après annulation) ; il vient des profils de Core, jamais du courriel ni de `auth.users`. | ✅ PO |
+| RM-SOC-09 | **Pas livré** : la confirmation de l'échange physique (aucune route, aucun statut `completed` réel) et la lecture des classeurs ou de l'inventaire d'un autre compte. Voir [09](09-points-ouverts.md) A9 et A29. | ❓ |
 
 ## RM-NFR — Qualité mesurable
 
