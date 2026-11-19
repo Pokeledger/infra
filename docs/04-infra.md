@@ -20,6 +20,14 @@ compose, env, ports, scripts ou rôles.
 | [postgres/init/01-init.sh](../postgres/init/01-init.sh) | Crée rôles et schémas (1re création du volume uniquement)                 |
 | `services/`                                             | Repos clonés (**ignoré par git**)                                         |
 
+Les URL de `repos.txt` utilisent `ssh.bitbucket.org`. Lors de la synchronisation,
+les anciennes URL SSH `git@bitbucket.org:` et `ssh://git@bitbucket.org/` sont
+redirigées vers ce nouvel hôte sans modifier les remotes des clones existants.
+Pour les autres commandes Git, mettre à jour les remotes concernés séparément.
+Avant la première connexion, vérifier la clé d'hôte avec les empreintes publiées
+par [Bitbucket](https://support.atlassian.com/bitbucket-cloud/docs/configure-ssh-and-two-step-verification/)
+et l'accepter avec `ssh -T git@ssh.bitbucket.org`.
+
 
 
 
@@ -57,6 +65,7 @@ Les services écoutent sur `PORT=3000` **dans** le conteneur ; seul le port hôt
 | `CATALOG_SYNC_DB_PASSWORD`                              | Rôle `catalog_sync_svc`                                                    | idem                                                                           |
 | `CARDEX_BASE_URL`, `CARDEX_API_KEY`                     | API catalogue — **catalog-sync seulement** (Core ne parle jamais à Cardex) | Clé reçue par courriel via `POST /api/keys/register` ; **ne jamais committer** |
 | `CARDEX_EXTRA_SECRET_RARITIES`                          | **Facultatif** : **ajoute** des raretés à la liste fixe des raretés « secrètes » (RM-CAT-05), sans la remplacer — **catalog-sync seulement** | Laisser vide en usage normal (liste dans `secret-rarities.ts` de catalog-sync). Une synchro **complète** est nécessaire après un changement (la synchro incrémentale ignore les sets inchangés) |
+| `CORE_PUBLIC_URL` | Base des URL absolues de photos (`photoUrl`) que **Core** renvoie pour les photos de possession | Même base que `CORE_BASE_URL` de l'application (`http://10.0.2.2:3000` sur émulateur, `https://…` en production). Absente ou invalide : `photoUrl` vaut `null` et l'application n'affiche aucune photo personnelle, sans erreur. Utilisée par Core depuis le ticket P2A26E1-171 |
 | `POSTGRES_PORT`, `ADMINER_PORT`, `REDIS_PORT`, `CORE_PORT`, `AUTH_PORT` | Ports hôte | Changer si conflit local ; Adminer est lié à `127.0.0.1` |
 
 
@@ -196,7 +205,7 @@ Le projet Docker porte le nom fixe `pokeledger` (`name:` du compose) : toute cop
 
 | Symptôme                                         | Cause probable                                 | Action                                                           |
 | ------------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------- |
-| `./start-all.sh` échoue au clonage                      | Pas de clé SSH Bitbucket / branche inexistante | Vérifier `ssh -T git@bitbucket.org`, la branche dans `repos.txt` |
+| `./start-all.sh` échoue au clonage                      | Clé d'hôte non acceptée, pas de clé SSH Bitbucket ou branche inexistante | Vérifier `ssh -T git@ssh.bitbucket.org`, la branche dans `repos.txt` |
 | Message « app Android, non démarrée par Docker » pour `pokeledger-frontend` | Normal : app Android, pas un service Docker | Rien à faire |
 | `build` : `services/…` introuvable               | `sync` non exécuté / clone échoué              | `./scripts/sync-repos.sh`                                                      |
 | Rôle ou schéma manquant / mot de passe refusé    | Volume créé avant la modif d'init              | `./reset-all.sh`                                                     |

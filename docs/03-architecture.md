@@ -17,6 +17,7 @@
               │ :3001      │  │ :3000                        │
               │ comptes,   │  │ catalog · collection · goals │
               │ sessions   │  │ history · import/export      │
+              │            │  │ profils · amis · échanges    │
               └─────┬──────┘  │ routes /admin (rôle admin)   │
                     │         └───────┬─────────────┬────────┘
                     │                 │ jobs        │ lit / écrit
@@ -63,6 +64,9 @@
 | `collection` | Inventaire, doubles, classeurs | RM-INV, RM-BND |
 | `goals` | Objectifs/wishlist, progression | RM-GOL |
 | `history` | Journal, statistiques | RM-HIS, RM-STA |
+| `profiles`, `social`, `friends` | Profil du compte et avatar, recherche de comptes, demandes d'ami, amis, règle « qui voit quoi » | RM-SOC-01 à 04, RM-SEC-04/06 |
+| `trade-offers` | Offres d'échange sur ses possessions, lecture selon la visibilité | RM-SOC-05 |
+| `trade-proposals` | Propositions d'échange, acceptation, contact des participants | RM-SOC-06 à 08 |
 | `import-export` | Aperçu/application d'import, export | RM-IMX |
 | `auth-guard` | Guard de session (lit `auth.sessions`) + garde de rôle `admin` | RM-ACC-14/15 |
 
@@ -73,8 +77,8 @@ Une base `pokeledger`, **un schéma par domaine**, **un rôle par service**
 
 ```
 auth        ← Auth seul          : users (+ role), sessions, secrets de récupération
-catalog     ← Core + catalog-sync: sets, cards, sync_runs, (extensions découvertes par compte)
-collection  ← Core               : items, binders, binder_cards
+catalog     ← Core + catalog-sync: sets, cards, card_prices (prix par finition, écrits par catalog-sync), sync_runs, (extensions découvertes par compte)
+collection  ← Core               : items, binders, binder_cards, profiles, friend_requests, friendships, trade_offers, trade_proposals, trade_proposal_cards
 goals       ← Core               : goals, goal_targets
 history     ← Core               : events, import_batches
 ```
@@ -90,6 +94,10 @@ Le schéma `catalog` appartient à `core_svc`, qui continue d'exécuter ses prop
 Les privilèges par défaut accordent à Core `SELECT` seulement sur ces tables. Pour les tables
 créées par Core, les privilèges par défaut accordent à catalog-sync lecture et écriture.
 
+Marketplace (migrations de Core dans `collection`) : `profiles.id` est l'identifiant du compte Auth,
+**sans clé étrangère** vers `auth.users` ; une amitié est **une ligne** par paire (`user_low_id < user_high_id`) ;
+`trade_proposal_cards` garde un instantané des cartes proposées en retour. Aucune de ces tables ne modifie `items`.
+
 ### À modéliser (T01 / P2A26E1-135) — liste de besoins, détail à venir
 
 | Besoin | Règle | Détail |
@@ -101,6 +109,7 @@ créées par Core, les privilèges par défaut accordent à catalog-sync lecture
 | Cartes locales | RM-CAT-12 | carte avec `owner_id`, sans `provider_id`, sans set officiel |
 | Extensions découvertes | RM-CAT-08 | table `(user_id, set_id)` |
 | Journal de sync | RM-CAT-15 | `catalog.sync_runs` : mode, statut, début/fin, compteurs, erreur, **point de reprise** |
+| Prix par finition | FA03 | `catalog.card_prices` (migration de catalog-sync, PR 18 du repo catalog-sync) : `(card_id, finish)` unique, `amount`, `currency`, `source`, `referenced_at` ; lue par Core |
 | Rôle admin | RM-ACC-15 | `auth.users.role` (`user` \| `admin`) |
 | Ordre des classeurs | RM-BND-05 | `position` dans `binder_cards` |
 | Inventaire = classeur par défaut | RM-BND-09 | **virtuel** : pas de ligne dans `binders` ; l'API lit `collection.items` du compte |
@@ -115,14 +124,14 @@ créées par Core, les privilèges par défaut accordent à catalog-sync lecture
 ### 5.1 Connexion
 ```
 App ──login──► Auth ──crée une ligne dans auth.sessions──► token opaque ──► App
-App ──Bearer token──► Core ──SELECT auth.sessions (hash du token)──► user_id + role
+App ──Bearer token──► Core ──SELECT auth.sessions (hash du token)──► user_id + username + role
 ```
 
 ### 5.2 Synchronisation du catalogue
 ```
 Cron (nuit) ─┐
 Admin ───────┴─► Core ──job `sync`──► Redis ──► catalog-sync ──► Cardex
-POST /admin/catalog/sync?mode=…                      │
+POST /admin/catalog/sync {mode}                      │
                                                      ▼ écrit
                                    catalog.sets / cards / sync_runs
 Admin ──GET /admin/catalog/sync/:id──► Core ──lit──► catalog.sync_runs
@@ -175,6 +184,17 @@ App ─► Auth /reset (secret + nouveau mot de passe) ─► ancien mot de pass
 ```
 Limitation de débit : à définir par le repo Auth (proposition : par IP en mémoire + par compte en base).
 
+### 5.7 Marketplace d'échange (Core)
+```
+Compte A ─► POST /trade-offers {itemId, quantity ≤ stock} ─► offre active (le stock ne bouge pas)
+Compte B ─► GET /trade-offers ─► voit l'offre si le profil de A est public ou si B est ami de A
+Compte B ─► POST /trade-proposals {offerId, quantity, offeredItems?} ─► proposition « en attente »
+Compte A ─► accept | reject {expectedRevision} ─► Core relit l'offre et les stocks des deux comptes
+A et B ─► GET /trade-proposals/:id/contact ─► messages de contact, seulement si « acceptée »
+```
+Core lit les profils dans `collection.profiles` (le pseudo vient de la session, jamais de `auth.users`) et ne
+parle ni à catalog-sync ni à Cardex dans ce flux. Règles : RM-SOC-01 à 08.
+
 ## 6. Contrat de session (remplace le JWT)
 
 Le token est une **chaîne aléatoire sans contenu** (≥ 32 octets). Auth le crée au login.
@@ -186,10 +206,11 @@ Table `auth.sessions` (propriété d'Auth) :
 |---|---|
 | `token_hash` | SHA-256 du token (clé unique) |
 | `user_id` | UUID de l'utilisateur (= `user_id` partout) |
+| `username` | pseudo du compte (3 à 20 caractères), copie immuable de `auth.users.username` faite par Auth à la création de la session ; jamais le courriel |
 | `role` | `user` \| `admin` (copie de `auth.users.role`) |
 | `expires_at` | expiration (durée choisie et documentée par Auth) |
 
-- **Core** : `SELECT user_id, role FROM auth.sessions WHERE token_hash = $1 AND expires_at > now()`. Rien trouvé ⇒ 401.
+- **Core** : `SELECT user_id, username, role FROM auth.sessions WHERE token_hash = $1 AND expires_at > now()`. Rien trouvé ⇒ 401. Core obtient le pseudo par la session : il ne lit jamais `auth.users` ni le courriel.
 - **Core n'écrit jamais** dans `auth.*` et ne lit **que** `auth.sessions`.
 - **Droit SQL** : `01-init.sh` donne `USAGE` sur le schéma `auth` à `core_svc` ; la migration d'Auth doit ajouter `GRANT SELECT ON auth.sessions TO core_svc;` (le script d'init ne peut pas, la table n'existe pas encore).
 - **Logout / suppression de compte / mot de passe réinitialisé** : Auth supprime la ou les lignes ⇒ accès coupé immédiatement.
