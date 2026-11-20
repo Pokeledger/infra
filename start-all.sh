@@ -46,6 +46,21 @@ add() { # add <profil-compose> <repo>
 }
 add auth pokeledger-auth
 add workers pokeledger-catalog-sync
+add admin pokeledger-admin
+if [[ -f services/pokeledger-admin/Dockerfile ]]; then
+  if [[ ! -f services/pokeledger-auth/Dockerfile ]]; then
+    echo "✗ Le portail admin nécessite Auth." >&2
+    exit 1
+  fi
+  # Clé locale persistante, jamais affichée et jamais versionnée.
+  if [[ -z "${ADMIN_SESSION_KEY:-}" ]] && ! grep -Eq '^ADMIN_SESSION_KEY=[a-fA-F0-9]{64}$' .env; then
+    command -v openssl >/dev/null || { echo "✗ openssl requis pour générer ADMIN_SESSION_KEY" >&2; exit 1; }
+    portal_key="$(openssl rand -hex 32)"
+    printf '\nADMIN_SESSION_KEY=%s\n' "$portal_key" >> .env
+    unset portal_key
+    echo "✓ Clé du portail générée dans .env (non affichée)"
+  fi
+fi
 # Le frontend (app Android) n'est pas un service Docker : jamais de `add`, seulement un message.
 if [[ "$no_front" == "1" ]]; then
   echo "– pokeledger-frontend ignoré (--no-front)"
