@@ -66,3 +66,13 @@ Quand un point est tranché : le retirer d'ici, l'écrire dans [02](02-regles-me
 
 Légende : B1–B3 et B5 ont un impact direct sur le **modèle de données (T01)** —
 à trancher **avant** les migrations.
+
+## P2A26E1-206 — portail d’administration
+
+Le responsable de la tâche demande un sixième dépôt : `pokeledger-admin`.
+Implémentation proposée : TypeScript/Fastify, HTML côté serveur, service Docker séparé.
+Le ticket exige de protéger aussi la documentation et les fichiers bruts : cette
+règle reste appliquée en développement local, sans exception anonyme.
+Aucune action admin supplémentaire n’est ajoutée au-delà de la synchronisation.
+Choix technique à relire avec l’équipe dans la PR ; aucun changement de règle métier.
+Les contrats OpenAPI des API restent à enrichir (schémas métier et génération CI).

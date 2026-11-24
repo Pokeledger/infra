@@ -237,3 +237,31 @@ Le projet Docker porte le nom fixe `pokeledger` (`name:` du compose) : toute cop
 | 8   | Le fournisseur SMTP doit être configuré pour chaque déploiement qui livre des courriels | Auth | Voir les variables d’environnement ci-dessus. |
 | 9   | `./reset-all.sh` ne redémarre pas la stack                                                                                                        | –                                 | Documenté ; enchaîner avec `./start-all.sh`                                      |
 | 10  | Redis sans mot de passe, ports Postgres/Redis exposés sur l'hôte                                                                              | Acceptable en dev local seulement | Ne pas déployer tel quel                                                  |
+
+## Portail admin — P2A26E1-206
+
+Service `admin`, profil `admin`, build `services/pokeledger-admin`, port
+`127.0.0.1:${ADMIN_PORT:-3002}:3000`, dépendances Auth démarré et Core sain.
+Healthcheck `/health/live` défini par son Dockerfile. Aucun volume, schéma ou rôle SQL.
+Le site consomme `POST /auth/login`, `POST /auth/logout`, `GET /admin/session`,
+`POST /admin/catalog/sync`, `GET /admin/catalog/sync/:id`. Les documents OpenAPI
+sont livrés avec une révision source et servis derrière la même garde admin.
+
+| Variable | Usage |
+|---|---|
+| `ADMIN_PORT` | Port hôte local, 3002 par défaut |
+| `ADMIN_PUBLIC_ORIGIN` | Origine exacte du navigateur pour la validation Origin/CSRF |
+| `ADMIN_SESSION_KEY` | Clé AES-GCM, 32 octets en hex ; générée par start-all.sh dans .env, jamais affichée |
+| `ADMIN_COOKIE_SECURE` | `false` en HTTP local ; `true` avec HTTPS |
+| `ADMIN_ALLOW_LOCAL_HTTP` | `true` seulement pour cette pile locale ; `false` avec HTTPS |
+
+`AUTH_BASE_URL=http://auth:3000` et `CORE_BASE_URL=http://core-api:3000` restent
+internes. Le navigateur ne reçoit pas le token Auth : cookie chiffré HttpOnly,
+SameSite Strict, expiration Auth conservée et revalidation de rôle par requête.
+Le site échoue fermé si Core est indisponible, et conserve la session pour permettre une reprise.
+La déconnexion révoque dans Auth avant de confirmer le succès ; une panne est affichée.
+
+Prérequis de livraison : publier le nouveau dépôt et livrer l’endpoint Core
+`GET /admin/session` avant d’activer le portail. L’API refuse un rôle `user` avec 403
+et une session absente/expirée/supprimée avec 401. Aucune requête du portail ne renouvelle
+l’expiration de la session et aucun JWT n’est introduit.
