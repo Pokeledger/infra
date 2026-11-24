@@ -258,9 +258,9 @@ exigent une session.
 | `POST /friend-requests`, `GET /friend-requests`, `POST /friend-requests/:id/accept`, `/reject` | Demandes d'ami |
 | `GET /friends`, `DELETE /friends/:profileId` | Amis |
 | `POST /trade-offers`, `GET /trade-offers`, `GET /trade-offers/:id`, `PATCH /trade-offers/:id`, `DELETE /trade-offers/:id` | Offres d'échange (le stock ne bouge jamais) |
-| `POST /trade-proposals`, `GET /trade-proposals`, `GET /trade-proposals/:id`, `POST /trade-proposals/:id/accept`, `/reject`, `/cancel`, `GET /trade-proposals/:id/contact` | Propositions d'échange et contact après acceptation |
+| `POST /trade-proposals`, `GET /trade-proposals`, `GET /trade-proposals/:id`, `POST /trade-proposals/:id/accept`, `/reject`, `/cancel`, `/complete`, `GET /trade-proposals/:id/contact` | Propositions d'échange, confirmation de l'échange terminé (P2A26E1-198) et contact après acceptation |
 
-Pas dans Core : `GET /profiles/:profileId/binders` et `/binders/:binderId` (classeurs d'un autre compte), et toute route de confirmation d'un échange physique.
+Pas dans Core : `GET /profiles/:profileId/binders` et `/binders/:binderId` (classeurs d'un autre compte),.
 
 ## Routes Core — vérification et synchronisation (disponibles)
 
