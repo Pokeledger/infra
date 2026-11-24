@@ -157,7 +157,10 @@ select (select count(*) from catalog.sets) as extensions, (select count(*) from 
 `status` passe de `running` à `completed`, `partial` (des extensions ont échoué : relancer, les extensions déjà
 faites ne sont pas refaites et il n'y a pas de doublon, l'upsert se fait par identifiant Cardex) ou `failed`.
 Le worker ne journalise que son démarrage ; les causes sont dans `catalog.sync_runs.error` (`network_error`,
-`timeout`, `http_error`, `incomplete_set`).
+`timeout`, `http_error`, `truncated_pagination`, `duplicate_page_item`, `incomplete_set`).
+Un `total` d'extension inférieur à sa liste Cardex (prouvée complète par la pagination) n'est pas une erreur :
+l'extension est enregistrée et l'écart est signalé dans `catalog.sync_runs.counters.diagnostics`
+(`provider_total_exceeded`, avec `declaredTotal` et `receivedTotal`). Voir P2A26E1-197 et le README de catalog-sync.
 
 **Clé Cardex.** Sans `CARDEX_API_KEY`, Cardex limite à **100 requêtes par jour et par IP** (`429`) : une synchro
 complète échoue en `partial`/`failed`. Remplir la ligne du `.env` de ce repo, **sans guillemets ni espace**, puis
