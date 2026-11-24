@@ -25,7 +25,7 @@ Origine : Q# = réponse client ([05](05-decisions-client.md)) ; EF/EN = exigence
 | RM-ACC-08 | **Mot de passe oublié : retenu.** Demande sans authentification, réponse **neutre** (ne révèle pas l'existence du compte). | ✅ Q27 |
 | RM-ACC-09 | Le secret de récupération est **à durée limitée, à usage unique**, jamais journalisé ; demandes et tentatives **limitées** (rate limit). Canal d'envoi et durée = choix d'équipe à documenter. | 🟡 |
 | RM-ACC-10 | Après réinitialisation : l'ancien mot de passe ne marche plus ; sort des sessions existantes **documenté et testé** ; la collection est inchangée. | 🟡 |
-| RM-ACC-11 | Suppression de compte : laissée à l'équipe. | ❓ |
+| RM-ACC-11 | Suppression de compte **immédiate et irréversible**, confirmée par le mot de passe actuel (`DELETE /auth/account`). Supprime le compte, **toutes** ses sessions et toutes ses données (profil, possessions et photos, classeurs, imports, objectifs, historique, amitiés et demandes, offres et propositions d'échange, y compris acceptées chez l'autre participant, cartes locales). Courriel et username redeviennent libres. | 🟡 proposition P2A26E1-199, à confirmer par la PO |
 | RM-ACC-12 | Un compte retrouve **la même collection** depuis plusieurs téléphones (lecture/rafraîchissement/reconnexion). **Pas de push temps réel.** | ✅ Q28 |
 | RM-ACC-13 | Mutations de quantité concurrentes : **aucun ajout perdu** (incréments atomiques). Politique de conflit pour les autres modifications : **documentée et testée** ; ne pas présenter un « dernier écrit gagne » silencieux comme règle client. | ❓ politique |
 | RM-ACC-14 | Toute route privée exige une session valide ; un utilisateur ne lit ni ne modifie **jamais** les données d'un autre (vérifié côté serveur). | ✅ |
