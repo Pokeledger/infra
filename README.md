@@ -76,6 +76,13 @@ sans être affiché ni écrit dans un fichier. Pour changer l'adresse d'Auth, d�
 `AUTH_URL` avant de lancer le script. Core doit utiliser ses vraies sessions
 (`NODE_ENV=production`) pour accepter ce jeton.
 
+### Activer les courriels de réinitialisation
+
+Définir `AUTH_MAIL_TRANSPORT=smtp`, l’expéditeur et le serveur SMTP pour Auth.
+Injecter les identifiants SMTP depuis l’environnement de déploiement ou le
+fichier local `.env` ignoré par Git. Redémarrer Auth après modification.
+Les paramètres sont décrits dans [la documentation infra](docs/04-infra.md#variables-denvironnement-env).
+
 ### Consulter la base de données
 
 Après le démarrage, ouvrir [http://localhost:8080](http://localhost:8080) (ou le

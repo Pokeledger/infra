@@ -57,9 +57,10 @@ recherches).
 
 | ID | Fonction | Décision |
 |---|---|---|
-| FA01 | Profil personnalisable (pseudonyme prioritaire, photo reportable) | Sous réserve de capacité |
-| FA02 | Amis + consultation **autorisée**, lecture seule, des collections/stats | Après les obligations ; rien de public par défaut |
-| FA03 | Prix et valeur de collection | Reporté ; fournisseur de prix non validé |
+| FA01 | Profil personnalisable (pseudonyme prioritaire, photo reportable) | Sous réserve de capacité ; profil, nom affiché et avatar livrés dans Core (RM-SOC-01) |
+| FA02 | Amis + consultation **autorisée**, lecture seule, des collections/stats | Après les obligations ; rien de public par défaut. Amis livrés dans Core (RM-SOC-02 à 04) ; consultation des collections **non livrée** (RM-SEC-05, A9) |
+| N3 | Échange entre comptes : offres, propositions, contact après acceptation | Plan commun du 13 novembre 2026, décisions de la PO ; livré dans Core (RM-SOC-05 à 08), sans mouvement de stock |
+| FA03 | Prix et valeur de collection | Proposé et réalisé en PR (P2A26E1-49) : prix `market` TCGplayer lus par catalog-sync via Cardex, par finition, en USD ; fournisseur et devise **à valider par le client** (voir A28 et RM-PRI) |
 | UI | Thèmes Eeveelutions (9, Évoli par défaut, Aquali plus foncé que Givrali) | Selon capacité |
 | Option | Graphique temporel de la collection | Selon capacité, alimenté par l'historique |
 
