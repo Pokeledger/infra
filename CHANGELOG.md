@@ -3,6 +3,11 @@
 Toutes les modifications notables de PokeLedger Infra sont consignées ici.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet suit le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [0.3.1] - 2026-11-25
+
+### Modifié
+- Photos de possession (P2A26E1-207) : la variable `CORE_PUBLIC_URL` est retirée de `docker-compose.yml`, de `.env.example` et de `docs/04-infra.md`. Core renvoie maintenant `photoUrl` comme un chemin relatif à son adresse (comme les photos des classeurs partagés) et n'a plus besoin de ce réglage. À déployer avec la PR correspondante de pokeledger-core-api ; une variable `CORE_PUBLIC_URL` restée dans un `.env` existant est simplement ignorée.
+
 ## [0.3.0] - 2026-11-25
 
 ### Ajouté
