@@ -46,10 +46,6 @@ services:
       PORT: 3000
       DATABASE_URL: postgresql://core_svc:${CORE_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379
-      # Base des URL absolues que Core renvoie pour les photos de possession (champ photoUrl).
-      # Sans valeur valide, photoUrl vaut null et aucune photo personnelle ne s'affiche. Doit être
-      # la même base que CORE_BASE_URL de l'application (https en production).
-      CORE_PUBLIC_URL: ${CORE_PUBLIC_URL:-http://10.0.2.2:3000}
       # Un seul planificateur de synchronisation incrémentale : celui de catalog-sync (24 h par défaut).
       # Celui de Core (03:00 UTC) est désactivé ici pour ne pas doubler le quota Cardex.
       CATALOG_SYNC_SCHEDULE_ENABLED: "false"
