@@ -48,7 +48,7 @@
 ## 2. Règles de l'architecture
 
 1. L'app parle **seulement** à Auth et Core. Jamais à catalog-sync.
-2. Auth possède **seul** le schéma `auth`. Core n'a qu'**un seul droit** : `SELECT` sur `auth.sessions` (jamais `auth.users`, jamais d'écriture).
+2. Auth possède **seul** le schéma `auth`. Core n'a que **deux droits**, en lecture : `SELECT` sur `auth.sessions` et, depuis P2A26E1-199, sur `auth.account_deletions` (jamais `auth.users`, jamais d'écriture).
 3. Core vérifie le **token de session en base** (`auth.sessions`, lecture seule), sans appeler Auth ni lire `auth.users` (§6). `userId` = `user_id` de la session (UUID). **Pas de FK SQL** vers `auth.users`.
 4. **Cardex : seul catalog-sync lui parle** (lots *et* vérifications unitaires). **Core ne fait jamais de requête à Cardex**, même pour une carte introuvable : il demande à catalog-sync via Redis (§5.4).
 5. **Redis** : files de jobs entre Core et catalog-sync (`sync`, `verify`) **+** mémoire courte des absences confirmées. Auth n'utilise pas Redis.
@@ -211,9 +211,14 @@ Table `auth.sessions` (propriété d'Auth) :
 | `expires_at` | expiration (durée choisie et documentée par Auth) |
 
 - **Core** : `SELECT user_id, username, role FROM auth.sessions WHERE token_hash = $1 AND expires_at > now()`. Rien trouvé ⇒ 401. Core obtient le pseudo par la session : il ne lit jamais `auth.users` ni le courriel.
-- **Core n'écrit jamais** dans `auth.*` et ne lit **que** `auth.sessions`.
+- **Core n'écrit jamais** dans `auth.*` et ne lit **que** `auth.sessions` et `auth.account_deletions` (voir plus bas).
 - **Droit SQL** : `01-init.sh` donne `USAGE` sur le schéma `auth` à `core_svc` ; la migration d'Auth doit ajouter `GRANT SELECT ON auth.sessions TO core_svc;` (le script d'init ne peut pas, la table n'existe pas encore).
 - **Logout / suppression de compte / mot de passe réinitialisé** : Auth supprime la ou les lignes ⇒ accès coupé immédiatement.
+- **Suppression de compte (P2A26E1-199, RM-ACC-11)** : `DELETE /auth/account` (session + mot de passe actuel). Auth, en une
+  transaction, inscrit `user_id` dans `auth.account_deletions`, supprime toutes les sessions et `auth.users`. Core lit cette
+  file (`GRANT SELECT ON auth.account_deletions TO core_svc`, dans la migration d'Auth) toutes les minutes, purge ses
+  données par `user_id` (une transaction par compte) et note la purge dans `collection.account_purges`, sans jamais
+  écrire dans `auth`. Un échec de purge est rejoué au passage suivant ; entre-temps, rien n'est lisible (plus de session).
 - **Changement de rôle** (promotion admin manuelle) : supprimer aussi les sessions de l'utilisateur, car `role` est copié.
 
 ## 7. Contrats d'API

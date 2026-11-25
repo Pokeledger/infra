@@ -37,6 +37,7 @@ Le fichier `.env` est créé automatiquement depuis `.env.example` au premier d�
 |---|---|---|---|
 | core-migrate | aucun | _(défaut)_ | `pokeledger-core-api` (cible `migrate`, s'arrête une fois terminé) |
 | core-api | 3000 | _(défaut)_ | `pokeledger-core-api` |
+| admin | 3002 (localhost uniquement) | `admin` | `pokeledger-admin` |
 | auth | 3001 | `auth` | `pokeledger-auth` |
 | catalog-migrate | aucun | _(défaut)_ | `pokeledger-catalog-sync` (cible `migrate`, s'arrête une fois terminé) |
 | catalog-sync | aucun | `workers` | `pokeledger-catalog-sync` |
@@ -74,6 +75,13 @@ Il faut utiliser `source` : le jeton reste ainsi dans `$TOKEN` dans ce terminal,
 sans être affiché ni écrit dans un fichier. Pour changer l'adresse d'Auth, définir
 `AUTH_URL` avant de lancer le script. Core doit utiliser ses vraies sessions
 (`NODE_ENV=production`) pour accepter ce jeton.
+
+### Activer les courriels de réinitialisation
+
+Définir `AUTH_MAIL_TRANSPORT=smtp`, l’expéditeur et le serveur SMTP pour Auth.
+Injecter les identifiants SMTP depuis l’environnement de déploiement ou le
+fichier local `.env` ignoré par Git. Redémarrer Auth après modification.
+Les paramètres sont décrits dans [la documentation infra](docs/04-infra.md#variables-denvironnement-env).
 
 ### Consulter la base de données
 
@@ -147,3 +155,18 @@ pokeledger-infra/
    **Seul catalog-sync parle à Cardex** (lots et vérifications unitaires) ; Core ne l'appelle jamais.
 5. Les données privées sont **isolées par compte**, vérifié côté serveur.
 6. Rien n'est inventé : donnée absente = signalée, pas devinée.
+
+## Portail d’administration (P2A26E1-206)
+
+Le sixième dépôt `pokeledger-admin` fournit un site interne TypeScript/Fastify.
+`start-all.sh` le clone et active le profil `admin` si son Dockerfile est présent.
+Ouvrir <http://localhost:3002> après démarrage. Le compte doit avoir le rôle `admin` ;
+aucune promotion n’est possible depuis le site. Core doit inclure `GET /admin/session`
+(branche P2A26E1-206-admin-site pendant la revue). Le portail ne reçoit aucun droit SQL.
+
+La clé `ADMIN_SESSION_KEY` est générée dans `.env` sans être affichée. Une rotation
+force une reconnexion au portail. Le site valide chaque accès auprès de Core,
+y compris Swagger et les fichiers OpenAPI. Les opérations passent uniquement par Auth et Core.
+HTTP local est explicitement autorisé via `ADMIN_ALLOW_LOCAL_HTTP=true` ; pour HTTPS,
+configurer l’origine publique, `ADMIN_COOKIE_SECURE=true` et `ADMIN_ALLOW_LOCAL_HTTP=false`.
+Les clones du nouveau dépôt restent vides tant que son code n’est pas publié.

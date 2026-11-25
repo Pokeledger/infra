@@ -90,10 +90,36 @@ services:
     environment:
       PORT: 3000
       DATABASE_URL: postgresql://auth_svc:${AUTH_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      AUTH_MAIL_TRANSPORT: ${AUTH_MAIL_TRANSPORT:-}
+      AUTH_MAIL_FROM: ${AUTH_MAIL_FROM:-}
+      AUTH_SMTP_HOST: ${AUTH_SMTP_HOST:-}
+      AUTH_SMTP_PORT: ${AUTH_SMTP_PORT:-587}
+      AUTH_SMTP_SECURITY: ${AUTH_SMTP_SECURITY:-starttls}
+      AUTH_SMTP_USER: ${AUTH_SMTP_USER:-}
+      AUTH_SMTP_PASSWORD: ${AUTH_SMTP_PASSWORD:-}
     ports:
       - "${AUTH_PORT:-3001}:3000"
     depends_on:
       postgres: { condition: service_healthy }
+
+  # P2A26E1-206 : portail interne, aucune connexion SQL ni Redis.
+  admin:
+    profiles: [admin]
+    build: ./services/pokeledger-admin
+    environment:
+      PORT: 3000
+      HOST: 0.0.0.0
+      AUTH_BASE_URL: http://auth:3000
+      CORE_BASE_URL: http://core-api:3000
+      PUBLIC_ORIGIN: ${ADMIN_PUBLIC_ORIGIN:-http://localhost:3002}
+      SESSION_KEY: ${ADMIN_SESSION_KEY:-}
+      COOKIE_SECURE: ${ADMIN_COOKIE_SECURE:-false}
+      ALLOW_LOCAL_HTTP: ${ADMIN_ALLOW_LOCAL_HTTP:-true}
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-3002}:3000"
+    depends_on:
+      auth: { condition: service_started }
+      core-api: { condition: service_healthy }
 
   # Migrations du catalogue : s'exécutent une fois (rôle core_svc), puis core-migrate et le worker démarrent.
   # Toujours actif (pas de profil) : Core ne peut pas migrer sans les tables du catalogue.

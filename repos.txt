@@ -5,3 +5,4 @@ pokeledger-auth             git@ssh.bitbucket.org:cstjean/pokeledger-auth.git   
 pokeledger-catalog-sync     git@ssh.bitbucket.org:cstjean/pokeledger-catalog-sync.git    develop
 pokeledger-frontend         git@ssh.bitbucket.org:cstjean/pokeledger-frontend.git        develop
 # (import/export = module de pokeledger-core-api, pas de repo séparé)
+pokeledger-admin            git@ssh.bitbucket.org:cstjean/pokeledger-admin.git           develop

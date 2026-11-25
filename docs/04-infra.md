@@ -61,6 +61,9 @@ Les services écoutent sur `PORT=3000` **dans** le conteneur ; seul le port hôt
 | ------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`     | Superuser/DB Postgres                                                      | Superuser jamais utilisé par les services                                      |
 | `AUTH_DB_PASSWORD`                                      | Mot de passe du rôle `auth_svc`                                            | **Sans apostrophe** (injecté dans du SQL)                                      |
+| `AUTH_MAIL_TRANSPORT`, `AUTH_MAIL_FROM` | Transport et expéditeur des courriels de récupération | `smtp` et une adresse autorisée par le fournisseur. Transport vide par défaut. |
+| `AUTH_SMTP_HOST`, `AUTH_SMTP_PORT`, `AUTH_SMTP_SECURITY` | Connexion SMTP d’Auth | Par défaut, port `587` et `starttls`. Le mode `none` est réservé aux tests isolés comme Mailpit. |
+| `AUTH_SMTP_USER`, `AUTH_SMTP_PASSWORD` | Identifiants SMTP, à fournir ensemble si requis | Injecter par des variables de déploiement protégées ou dans `.env` local. |
 | `CORE_DB_PASSWORD`                                      | Rôle `core_svc`                                                            | idem                                                                           |
 | `CATALOG_SYNC_DB_PASSWORD`                              | Rôle `catalog_sync_svc`                                                    | idem                                                                           |
 | `CARDEX_BASE_URL`, `CARDEX_API_KEY`                     | API catalogue — **catalog-sync seulement** (Core ne parle jamais à Cardex) | Clé reçue par courriel via `POST /api/keys/register` ; **ne jamais committer** |
@@ -157,7 +160,10 @@ select (select count(*) from catalog.sets) as extensions, (select count(*) from 
 `status` passe de `running` à `completed`, `partial` (des extensions ont échoué : relancer, les extensions déjà
 faites ne sont pas refaites et il n'y a pas de doublon, l'upsert se fait par identifiant Cardex) ou `failed`.
 Le worker ne journalise que son démarrage ; les causes sont dans `catalog.sync_runs.error` (`network_error`,
-`timeout`, `http_error`, `incomplete_set`).
+`timeout`, `http_error`, `truncated_pagination`, `duplicate_page_item`, `incomplete_set`).
+Un `total` d'extension inférieur à sa liste Cardex (prouvée complète par la pagination) n'est pas une erreur :
+l'extension est enregistrée et l'écart est signalé dans `catalog.sync_runs.counters.diagnostics`
+(`provider_total_exceeded`, avec `declaredTotal` et `receivedTotal`). Voir P2A26E1-197 et le README de catalog-sync.
 
 **Clé Cardex.** Sans `CARDEX_API_KEY`, Cardex limite à **100 requêtes par jour et par IP** (`429`) : une synchro
 complète échoue en `partial`/`failed`. Remplir la ligne du `.env` de ce repo, **sans guillemets ni espace**, puis
@@ -228,6 +234,34 @@ Le projet Docker porte le nom fixe `pokeledger` (`name:` du compose) : toute cop
 | 5   | ~~Pas de cible pour les profils~~ **Réglé** : `./start-all.sh` active seul les profils des repos prêts                                                                                                          | –         | –                                                       |
 | 6   | Pas de seed/jeu de données de test (10 000 cartes, 2 comptes)                                                                                 | Perf/isolation non testables      | Script de seed                                                            |
 | 7   | ~~Pas de CI sur ce repo~~ **Réglé** : `bitbucket-pipelines.yml` (compose valide, aucun `.env` versionné, scripts `.sh` sans erreur de syntaxe) + relecture IA `Claude review`. Variables Bitbucket à créer par repo : `CLAUDE_CODE_OAUTH_TOKEN` et `BITBUCKET_REVIEW_TOKEN` (secrètes) | – | – |
-| 8   | Variables Cardex / courriel absentes                                                                                                          | Services futurs                   | Voir « À venir »                                                          |
+| 8   | Le fournisseur SMTP doit être configuré pour chaque déploiement qui livre des courriels | Auth | Voir les variables d’environnement ci-dessus. |
 | 9   | `./reset-all.sh` ne redémarre pas la stack                                                                                                        | –                                 | Documenté ; enchaîner avec `./start-all.sh`                                      |
 | 10  | Redis sans mot de passe, ports Postgres/Redis exposés sur l'hôte                                                                              | Acceptable en dev local seulement | Ne pas déployer tel quel                                                  |
+
+## Portail admin — P2A26E1-206
+
+Service `admin`, profil `admin`, build `services/pokeledger-admin`, port
+`127.0.0.1:${ADMIN_PORT:-3002}:3000`, dépendances Auth démarré et Core sain.
+Healthcheck `/health/live` défini par son Dockerfile. Aucun volume, schéma ou rôle SQL.
+Le site consomme `POST /auth/login`, `POST /auth/logout`, `GET /admin/session`,
+`POST /admin/catalog/sync`, `GET /admin/catalog/sync/:id`. Les documents OpenAPI
+sont livrés avec une révision source et servis derrière la même garde admin.
+
+| Variable | Usage |
+|---|---|
+| `ADMIN_PORT` | Port hôte local, 3002 par défaut |
+| `ADMIN_PUBLIC_ORIGIN` | Origine exacte du navigateur pour la validation Origin/CSRF |
+| `ADMIN_SESSION_KEY` | Clé AES-GCM, 32 octets en hex ; générée par start-all.sh dans .env, jamais affichée |
+| `ADMIN_COOKIE_SECURE` | `false` en HTTP local ; `true` avec HTTPS |
+| `ADMIN_ALLOW_LOCAL_HTTP` | `true` seulement pour cette pile locale ; `false` avec HTTPS |
+
+`AUTH_BASE_URL=http://auth:3000` et `CORE_BASE_URL=http://core-api:3000` restent
+internes. Le navigateur ne reçoit pas le token Auth : cookie chiffré HttpOnly,
+SameSite Strict, expiration Auth conservée et revalidation de rôle par requête.
+Le site échoue fermé si Core est indisponible, et conserve la session pour permettre une reprise.
+La déconnexion révoque dans Auth avant de confirmer le succès ; une panne est affichée.
+
+Prérequis de livraison : publier le nouveau dépôt et livrer l’endpoint Core
+`GET /admin/session` avant d’activer le portail. L’API refuse un rôle `user` avec 403
+et une session absente/expirée/supprimée avec 401. Aucune requête du portail ne renouvelle
+l’expiration de la session et aucun JWT n’est introduit.
