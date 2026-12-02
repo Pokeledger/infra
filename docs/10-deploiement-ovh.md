@@ -1,0 +1,121 @@
+# 10 — Déploiement sur le serveur OVH : état, mise à jour, sauvegarde, reprise
+
+Ticket : P2A26E1-219. Document **vivant** : à mettre à jour dans le même changement que tout ce qui touche le
+serveur de production. Les faits datés « vérifié » ont été relevés en lecture seule le **2 déc. 2026**. Ce qui n'a
+**pas** été vérifié est dit comme tel (section 7). Aucun secret dans ce document.
+
+## 1. Ce qui tourne
+
+| Élément | Valeur (vérifiée) |
+|---|---|
+| Serveur | VPS OVH, Ubuntu 24.04, Docker 29 et Compose v5, 38 Go de disque (35 % utilisés), 3,8 Go de mémoire + 2 Go de swap |
+| Adresse | `167.114.183.221` ; accès par SSH avec un compte personnel (`<utilisateur>`), sudo sans mot de passe |
+| Dossier de la stack | `/opt/pokeledger` (copie de ce repo + `services/` + `.env`) |
+| Services | postgres, redis, core-api, auth, catalog-sync, admin, adminer, caddy (8 conteneurs, tous en `restart: unless-stopped`) |
+| Versions déployées | fichier `/opt/pokeledger/DEPLOYED_VERSIONS` : infra v0.3.1, auth v0.3.0, core-api v0.3.2, catalog-sync v0.3.1, admin v0.3.2 |
+| Pare-feu | `ufw` actif : seuls 22 (SSH), 80 et 443 (tcp et udp) sont ouverts, en IPv4 et IPv6 |
+
+Noms de domaine (DNS chez Cloudflare, domaine `pokeledger.trade`, valable jusqu'au 30 nov. 2027) :
+
+| Nom | Va vers |
+|---|---|
+| `api.pokeledger.trade` | core-api |
+| `auth.pokeledger.trade` | auth |
+| `pokeledger.trade` | admin (redirige, code 302) |
+
+Les trois noms pointent vers `167.114.183.221`. Seul **Caddy** est public (ports 80 et 443) ; il obtient et renouvelle seul les
+certificats Let's Encrypt. Postgres, Redis, Core, Auth et catalog-sync ne sont **pas** publiés. Deux ports restent
+sur le serveur seulement (`127.0.0.1`) : admin sur 3002 et Adminer sur 8080 (on y accède par un tunnel SSH, jamais en direct).
+
+La configuration propre au serveur est versionnée dans [deploy/ovh/](../deploy/ovh/) : `Caddyfile` et
+`docker-compose.override.yml`, copies exactes de ce qui tourne (aucun secret). Le `.env` de production n'est **pas** dans git.
+
+## 2. Vérifier que tout va bien
+
+Sur le serveur (`cd /opt/pokeledger`, les commandes `docker compose` demandent `sudo` : le `.env` n'est lisible que par root) :
+
+```bash
+sudo docker compose ps                       # tous les services « Up », les healthchecks « healthy »
+curl -s -o /dev/null -w "%{http_code}\n" https://auth.pokeledger.trade/health/live   # attendu : 200
+curl -s -o /dev/null -w "%{http_code}\n" https://api.pokeledger.trade/health/live    # attendu : 200
+sudo docker compose logs --since 1h auth core-api | grep -i error
+```
+
+Vérifié le 2 déc. 2026, depuis le serveur : 200 pour Auth et Core, certificat Let's Encrypt valide jusqu'au 28 fév. 2027.
+
+> **Piège réseau.** Depuis certains réseaux (réseau d'école avec pare-feu), le DNS **et** le certificat https sont
+> falsifiés : le domaine semble pointer ailleurs et le certificat vient du pare-feu (Fortinet). Ce n'est pas une panne du
+> serveur. Pour tester de l'extérieur, utiliser les **données mobiles** ou lancer le test depuis le serveur.
+
+## 3. Mettre à jour une version
+
+Principe : les images sont **construites sur le serveur** (`docker compose build`, directive `build:` du compose), à partir du code
+présent dans `services/<dépôt>`. Il n'y a pas de registre d'images.
+
+Procédure proposée (**non rejouée** : voir section 7) :
+
+1. Sauvegarder la base (section 4). Noter les versions actuelles (`cat DEPLOYED_VERSIONS`).
+2. Mettre le code de la version taguée voulue dans `services/<dépôt>`.
+3. `sudo docker compose up -d --build <service>` (un service à la fois : `auth`, `core-api`, `catalog-sync`, `admin`).
+   Les migrations tournent **avant** le service : `catalog-migrate` et `core-migrate` sont des services du compose qui s'exécutent une fois (ils sont à l'état « Exited (0) » quand tout va bien) ; Auth applique les siennes à son démarrage (`npm run start:docker`, soit `prisma migrate deploy` puis le service). Si Compose relance bien `core-migrate` après une reconstruction de l'image : non vérifié.
+4. Contrôler la section 2, puis mettre à jour `DEPLOYED_VERSIONS`.
+5. En cas d'échec : remettre le code de la version précédente et refaire l'étape 3. Si une migration a changé la base, restaurer la sauvegarde de l'étape 1 (section 5).
+
+## 4. Sauvegarde de la base
+
+Script : [scripts/backup-db.sh](../scripts/backup-db.sh). Un `pg_dump` (format `custom`) par exécution, fichier lisible par le propriétaire seulement,
+suppression des sauvegardes de plus de 7 jours (`BACKUP_KEEP_DAYS`, 7 par défaut). Un fichier vide n'est jamais gardé et rien n'est supprimé si la sauvegarde échoue.
+
+```bash
+cd /opt/pokeledger
+sudo BACKUP_DIR=/var/backups/pokeledger ./scripts/backup-db.sh
+```
+
+Règle retenue par défaut : **1 sauvegarde par jour, 7 jours gardés, sur le serveur**. Une sauvegarde qui ne vit que sur le serveur ne protège pas contre la
+perte du serveur : copier de temps en temps un fichier ailleurs (décision d'équipe à prendre).
+
+**État au 2 déc. 2026 : le script est testé en local, mais n'est PAS installé sur le serveur et aucune tâche automatique n'existe.**
+Installation proposée (à faire avec l'accord du responsable du back-end, puis à vérifier le lendemain) : copier le script dans `/opt/pokeledger/scripts/`,
+puis une ligne dans `/etc/cron.d/pokeledger-backup` :
+
+```
+0 3 * * * root cd /opt/pokeledger && BACKUP_DIR=/var/backups/pokeledger ./scripts/backup-db.sh >> /var/log/pokeledger-backup.log 2>&1
+```
+
+## 5. Reprise après incident
+
+| Situation | Action |
+|---|---|
+| Un service est tombé | `sudo docker compose up -d <service>` ; lire `sudo docker compose logs <service>`. La reprise après redémarrage du serveur est automatique (`restart: unless-stopped`). |
+| La base est perdue ou abîmée | Restaurer la dernière sauvegarde (ci-dessous). |
+| Le serveur est perdu | Nouveau serveur, Docker, copie du repo, de `services/`, du `.env`, de `deploy/ovh/*`, DNS vers la nouvelle adresse, puis restauration de la base. Caddy refait les certificats seul. |
+
+Restauration (**destructive : demande l'accord du responsable du back-end avant de la faire en production**). La séquence
+« base vide puis `pg_restore` » a été **testée en local le 2 déc. 2026** : mêmes tables, et les propriétaires des schémas (`auth_svc`, `core_svc`) sont conservés.
+
+```bash
+cd /opt/pokeledger
+sudo docker compose stop core-api auth catalog-sync admin        # personne n'écrit pendant la restauration
+sudo docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE IF EXISTS \"$POSTGRES_DB\"" -c "CREATE DATABASE \"$POSTGRES_DB\""'
+sudo docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error' < /var/backups/pokeledger/pokeledger-AAAAMMJJ-HHMMSS.dump
+sudo docker compose up -d core-api auth catalog-sync admin
+```
+
+Les rôles (`auth_svc`, `core_svc`, `catalog_sync_svc`) existent déjà tant que le volume Postgres n'est pas recréé (voir règle 3 de `AGENTS.md`).
+
+## 6. Courriel du mot de passe oublié en production
+
+Au 2 déc. 2026, `AUTH_MAIL_TRANSPORT` est **vide** sur le serveur : Auth le signale (`MailNotConfiguredError`) et **aucun courriel ne part**.
+Pour l'activer, poser dans le `.env` du serveur (réservé à root, jamais dans git, jamais dans Jira) les variables `AUTH_MAIL_TRANSPORT=smtp`, `AUTH_SMTP_HOST`,
+`AUTH_SMTP_USER`, `AUTH_SMTP_PASSWORD`, `AUTH_MAIL_FROM` (port 587 et `starttls` déjà par défaut), puis `sudo docker compose up -d auth`.
+Le fournisseur et son état sont décrits dans la décision 7 de `docs/architecture.md` du repo `pokeledger-auth` (A22 dans [09](09-points-ouverts.md)).
+Preuve à refaire après le changement : lire les journaux d'Auth, puis déclencher un « mot de passe oublié » avec une adresse de test.
+
+## 7. Non vérifié (à ne pas présenter comme fait)
+
+- **Comment le code est arrivé dans `services/`** : ces dossiers ne sont pas des dépôts git, et la méthode de copie (et qui la fait) n'est écrite nulle part. La procédure de la section 3 est donc une proposition.
+- **Aucune mise à jour n'a été rejouée** sur le serveur pour écrire ce document.
+- **La sauvegarde n'est pas installée** sur le serveur (section 4) et la restauration n'a pas été essayée sur le serveur, seulement en local, sur une base de test presque vide (6 tables dans `auth`, les autres schémas vides).
+- **Parcours complet sur un téléphone réel** (inscription, scan, inventaire, classeurs, objectifs, export/import, mot de passe oublié) : non fait, dépend de l'APK Android.
+- **Courriel en production** : non branché (section 6).
+- **Qui a accès** au serveur, au compte Cloudflare et au compte OVH : à consigner par l'équipe, sans mot de passe.

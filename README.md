@@ -126,6 +126,7 @@ Tout est dans [docs/](docs/README.md). Points d'entrée :
 | Standards, Git flow, définition de terminé | [docs/07-standards.md](docs/07-standards.md) |
 | Un terme (finition, double, set secret…) | [docs/08-glossaire.md](docs/08-glossaire.md) |
 | Points ouverts et incohérences entre documents | [docs/09-points-ouverts.md](docs/09-points-ouverts.md) |
+| Le serveur OVH : état, mise à jour, sauvegarde, reprise | [docs/10-deploiement-ovh.md](docs/10-deploiement-ovh.md) |
 
 **Agents IA** (Claude Code, Cursor, Copilot…) : lire d'abord [AGENTS.md](AGENTS.md).
 
