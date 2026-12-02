@@ -75,8 +75,8 @@ Les services écoutent sur `PORT=3000` **dans** le conteneur ; seul le port hôt
 > existant (le script d'init ne rejoue pas) : `./reset-all.sh` (efface les données) ou
 > `ALTER ROLE … PASSWORD …` manuel.
 
-À venir probablement (pas encore dans le compose) : configuration d'envoi de courriel
-(mot de passe oublié), durées de vie des tokens.
+À venir probablement (pas encore dans le compose) : durées de vie des tokens. La configuration
+d'envoi de courriel (mot de passe oublié) est déjà dans le compose et dans le tableau ci-dessus.
 À ajouter à `.env.example` **et** à ce tableau quand introduit.
 
 ## Rôles et schémas Postgres
