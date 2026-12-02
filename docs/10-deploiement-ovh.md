@@ -121,6 +121,23 @@ Le fournisseur et ses limites sont décrits dans la décision 7 de `docs/archite
 - **Comment le code est arrivé dans `services/`** : ces dossiers ne sont pas des dépôts git, et la méthode de copie (et qui la fait) n'est écrite nulle part. La procédure de la section 3 est donc une proposition.
 - **Aucune mise à jour n'a été rejouée** sur le serveur pour écrire ce document.
 - **La sauvegarde automatique n'a pas encore tourné toute seule** (section 4). **La restauration n'a pas été essayée sur le serveur**, seulement en local, sur une base de test presque vide (6 tables dans `auth`, les autres schémas vides) ; sur le serveur, seule la validité de l'archive a été contrôlée.
-- **Parcours complet sur un téléphone réel** (inscription, scan, inventaire, classeurs, objectifs, export/import, mot de passe oublié) : non fait, dépend de l'APK Android.
+- **Parcours complet sur un téléphone réel** (inscription, scan, inventaire, classeurs, objectifs, export/import, mot de passe oublié) : **non fait**. Un test partiel a été fait le 2 déc. 2026 sur un **émulateur** (voir la section 8).
 - **Courriel en production** : prouvé avec une seule adresse (Gmail vers Gmail). Les autres fournisseurs (Outlook, etc.) et la limite d'environ 500 messages par jour ne sont pas vérifiés. Le compte d'envoi est temporaire.
 - **Qui a accès** au serveur, au compte Cloudflare et au compte OVH : à consigner par l'équipe, sans mot de passe.
+
+## 8. Test de l'application sur émulateur (2 déc. 2026)
+
+Application Android compilée **dans une copie** du dépôt frontend (le dépôt n'a pas été modifié) : version debug, adresses `https://auth.pokeledger.trade/` et
+`https://api.pokeledger.trade/` passées en paramètres de compilation, tous les simulateurs (`pokeledger.mock.*`) désactivés. Lancée sur un émulateur Pixel 9 Pro (Android 37), le Mac étant
+sur le partage de connexion d'un téléphone (pas sur le réseau de l'école, qui falsifie le DNS et le certificat).
+
+| Étape | Résultat |
+|---|---|
+| Écran de connexion | S'affiche, l'application joint la production |
+| « Forgot your password ? » avec une adresse sans compte | Passe à l'étape 2 avec le message neutre « If an account matches this email, a code has been sent to it… » ; **l'application ne dit pas que le compte n'existe pas** |
+| Connexion avec un compte de production (identifiants saisis par l'équipe) | **Réussie** : écran Collection |
+| Collection | « Your inventory is empty » (compte neuf) : Core répond |
+| Catalogue | Liste d'extensions réelles (Delta Reign, 30th Celebration, Pitch Black…) : le catalogue de la base est servi |
+| Goals | « No goals » (compte neuf) : Core répond |
+
+**Non testé** : inscription depuis l'application, scan (caméra), ajout d'une carte, classeurs, export et import, écran Social, et tout test sur un **téléphone réel**. Un émulateur ne remplace pas un téléphone (caméra, réseau mobile).
