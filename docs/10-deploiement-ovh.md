@@ -110,7 +110,7 @@ Les réglages sont maintenant posés dans le `.env` du serveur (réservé à roo
 `AUTH_SMTP_USER`, `AUTH_SMTP_PASSWORD`, `AUTH_MAIL_FROM` (port 587 et `starttls`), puis `sudo docker compose up -d auth` (seul Auth est relancé, quelques secondes sans connexion).
 
 Preuve : un compte a été créé en production, puis « mot de passe oublié » a été demandé avec l'adresse de ce compte. Auth a créé un code de récupération, n'a journalisé aucune
-erreur d'envoi, et le courriel « Votre code de récupération PokeLedger » est arrivé **dans la boîte de réception** (pas dans les indésirables). Le code n'a pas été appliqué.
+erreur d'envoi, et le courriel « Votre code de récupération PokeLedger » est arrivé **dans la boîte de réception** (pas dans les indésirables). Le code reçu a ensuite été appliqué (`POST /auth/reset-password`) et Auth a répondu **204** : le mot de passe du compte a été changé. Le parcours complet « mot de passe oublié » est donc prouvé en production (courriel reçu, code accepté, mot de passe changé).
 
 Le compte d'envoi est **temporaire** (une adresse Gmail de l'équipe, mot de passe d'application) : il sera remplacé par un compte Google d'entreprise dédié à PokeLedger.
 Pour le remplacer, il suffit de changer ces lignes du `.env` et de relancer Auth, puis de refaire la preuve ci-dessus.
