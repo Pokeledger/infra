@@ -74,13 +74,13 @@ sudo BACKUP_DIR=/var/backups/pokeledger ./scripts/backup-db.sh
 Règle retenue par défaut : **1 sauvegarde par jour, 7 jours gardés, sur le serveur**. Une sauvegarde qui ne vit que sur le serveur ne protège pas contre la
 perte du serveur : copier de temps en temps un fichier ailleurs (décision d'équipe à prendre).
 
-**État au 2 déc. 2026 : le script est testé en local, mais n'est PAS installé sur le serveur et aucune tâche automatique n'existe.**
-Installation proposée (à faire avec l'accord du responsable du back-end, puis à vérifier le lendemain) : copier le script dans `/opt/pokeledger/scripts/`,
-puis une ligne dans `/etc/cron.d/pokeledger-backup` :
+**État au 2 déc. 2026 : installé sur le serveur.**
+- Script copié dans `/opt/pokeledger/scripts/backup-db.sh` (propriétaire root), dossier `/var/backups/pokeledger` (droits 700, root seulement).
+- Tâche automatique : [deploy/ovh/pokeledger-backup.cron](../deploy/ovh/pokeledger-backup.cron), installée dans `/etc/cron.d/pokeledger-backup`. Elle tourne **chaque jour à 03:00 heure du serveur (UTC)**, soit 22:00 à Montréal en hiver, et écrit son journal dans `/var/log/pokeledger-backup.log`.
+- **Vérifié** : une sauvegarde lancée à la main le 2 déc. 2026 a produit un fichier de 1,8 Mo (droits 600), lisible comme une archive valide (`pg_restore --list` : 5 schémas, 62 tables).
+- **Non vérifié** : une exécution **automatique** par `cron` (le journal de `cron` n'a rien montré au moment de l'installation). À contrôler le lendemain : un nouveau fichier doit apparaître dans `/var/backups/pokeledger` et le journal ne doit contenir aucune erreur.
 
-```
-0 3 * * * root cd /opt/pokeledger && BACKUP_DIR=/var/backups/pokeledger ./scripts/backup-db.sh >> /var/log/pokeledger-backup.log 2>&1
-```
+Pour réinstaller sur un autre serveur : copier le script dans `/opt/pokeledger/scripts/`, créer le dossier (`sudo install -d -m 700 /var/backups/pokeledger`), puis copier le fichier `.cron` dans `/etc/cron.d/` (propriétaire root, droits 644).
 
 ## 5. Reprise après incident
 
@@ -120,7 +120,7 @@ Le fournisseur et ses limites sont décrits dans la décision 7 de `docs/archite
 
 - **Comment le code est arrivé dans `services/`** : ces dossiers ne sont pas des dépôts git, et la méthode de copie (et qui la fait) n'est écrite nulle part. La procédure de la section 3 est donc une proposition.
 - **Aucune mise à jour n'a été rejouée** sur le serveur pour écrire ce document.
-- **La sauvegarde n'est pas installée** sur le serveur (section 4) et la restauration n'a pas été essayée sur le serveur, seulement en local, sur une base de test presque vide (6 tables dans `auth`, les autres schémas vides).
+- **La sauvegarde automatique n'a pas encore tourné toute seule** (section 4). **La restauration n'a pas été essayée sur le serveur**, seulement en local, sur une base de test presque vide (6 tables dans `auth`, les autres schémas vides) ; sur le serveur, seule la validité de l'archive a été contrôlée.
 - **Parcours complet sur un téléphone réel** (inscription, scan, inventaire, classeurs, objectifs, export/import, mot de passe oublié) : non fait, dépend de l'APK Android.
 - **Courriel en production** : prouvé avec une seule adresse (Gmail vers Gmail). Les autres fournisseurs (Outlook, etc.) et la limite d'environ 500 messages par jour ne sont pas vérifiés. Le compte d'envoi est temporaire.
 - **Qui a accès** au serveur, au compte Cloudflare et au compte OVH : à consigner par l'équipe, sans mot de passe.
