@@ -1,7 +1,7 @@
 # 10 — Déploiement sur le serveur OVH : état, mise à jour, sauvegarde, reprise
 
 Ticket : P2A26E1-219. Document **vivant** : à mettre à jour dans le même changement que tout ce qui touche le
-serveur de production. Les faits datés « vérifié » ont été relevés en lecture seule le **2 déc. 2026**. Ce qui n'a
+serveur de production. Les faits datés « vérifié » ont été relevés le **2 déc. 2026**, en lecture seule, sauf le branchement du courriel (section 6) qui a modifié le `.env` du serveur ce jour-là. Ce qui n'a
 **pas** été vérifié est dit comme tel (section 7). Aucun secret dans ce document.
 
 ## 1. Ce qui tourne
@@ -105,11 +105,16 @@ Les rôles (`auth_svc`, `core_svc`, `catalog_sync_svc`) existent déjà tant que
 
 ## 6. Courriel du mot de passe oublié en production
 
-Au 2 déc. 2026, `AUTH_MAIL_TRANSPORT` est **vide** sur le serveur : Auth le signale (`MailNotConfiguredError`) et **aucun courriel ne part**.
-Pour l'activer, poser dans le `.env` du serveur (réservé à root, jamais dans git, jamais dans Jira) les variables `AUTH_MAIL_TRANSPORT=smtp`, `AUTH_SMTP_HOST`,
-`AUTH_SMTP_USER`, `AUTH_SMTP_PASSWORD`, `AUTH_MAIL_FROM` (port 587 et `starttls` déjà par défaut), puis `sudo docker compose up -d auth`.
-Le fournisseur et son état sont décrits dans la décision 7 de `docs/architecture.md` du repo `pokeledger-auth` (A22 dans [09](09-points-ouverts.md)).
-Preuve à refaire après le changement : lire les journaux d'Auth, puis déclencher un « mot de passe oublié » avec une adresse de test.
+**Branché et prouvé le 2 déc. 2026.** Avant, `AUTH_MAIL_TRANSPORT` était vide : Auth le signalait (`MailNotConfiguredError`) et aucun courriel ne partait.
+Les réglages sont maintenant posés dans le `.env` du serveur (réservé à root, jamais dans git, jamais dans Jira) : `AUTH_MAIL_TRANSPORT=smtp`, `AUTH_SMTP_HOST`,
+`AUTH_SMTP_USER`, `AUTH_SMTP_PASSWORD`, `AUTH_MAIL_FROM` (port 587 et `starttls`), puis `sudo docker compose up -d auth` (seul Auth est relancé, quelques secondes sans connexion).
+
+Preuve : un compte a été créé en production, puis « mot de passe oublié » a été demandé avec l'adresse de ce compte. Auth a créé un code de récupération, n'a journalisé aucune
+erreur d'envoi, et le courriel « Votre code de récupération PokeLedger » est arrivé **dans la boîte de réception** (pas dans les indésirables). Le code n'a pas été appliqué.
+
+Le compte d'envoi est **temporaire** (une adresse Gmail de l'équipe, mot de passe d'application) : il sera remplacé par un compte Google d'entreprise dédié à PokeLedger.
+Pour le remplacer, il suffit de changer ces lignes du `.env` et de relancer Auth, puis de refaire la preuve ci-dessus.
+Le fournisseur et ses limites sont décrits dans la décision 7 de `docs/architecture.md` du repo `pokeledger-auth` (A22 dans [09](09-points-ouverts.md)).
 
 ## 7. Non vérifié (à ne pas présenter comme fait)
 
@@ -117,5 +122,5 @@ Preuve à refaire après le changement : lire les journaux d'Auth, puis déclenc
 - **Aucune mise à jour n'a été rejouée** sur le serveur pour écrire ce document.
 - **La sauvegarde n'est pas installée** sur le serveur (section 4) et la restauration n'a pas été essayée sur le serveur, seulement en local, sur une base de test presque vide (6 tables dans `auth`, les autres schémas vides).
 - **Parcours complet sur un téléphone réel** (inscription, scan, inventaire, classeurs, objectifs, export/import, mot de passe oublié) : non fait, dépend de l'APK Android.
-- **Courriel en production** : non branché (section 6).
+- **Courriel en production** : prouvé avec une seule adresse (Gmail vers Gmail). Les autres fournisseurs (Outlook, etc.) et la limite d'environ 500 messages par jour ne sont pas vérifiés. Le compte d'envoi est temporaire.
 - **Qui a accès** au serveur, au compte Cloudflare et au compte OVH : à consigner par l'équipe, sans mot de passe.
