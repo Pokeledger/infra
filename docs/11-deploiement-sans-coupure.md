@@ -52,6 +52,7 @@ Une nouvelle version arrivée sur `main` **et étiquetée** est donc en ligne en
 | Rien de nouveau | rien : ni sauvegarde ni redémarrage |
 | Un `main` pas encore étiqueté | attend le tour suivant, sans rien toucher |
 | Une version qui a déjà échoué (fichier `/opt/pokeledger/ECHECS`) | ne la retente pas ; publier une nouvelle version, ou lancer le bouton « deployer » |
+| Les réglages d'infra de cette version ont déjà échoué | ne déploie rien, même de nouveaux services ; lancer le bouton « deployer » |
 
 Pour l'arrêter : supprimer la programmation dans **Pipelines → Schedules**.
 
