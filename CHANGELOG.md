@@ -7,7 +7,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Ajouté
 - Docker Compose transmet à catalog-sync les réglages des prix de secours `TCGCSV_MIN_INTERVAL_MS`, `TCGDEX_MIN_INTERVAL_MS`, `PRICE_API_TIMEOUT_MS` (P2A26E1-213).
-- Sauvegarde de la base : `scripts/backup-db.sh` et fichiers du serveur OVH dans `deploy/ovh/` (P2A26E1-219).
+- Sauvegarde de la base : `scripts/backup-db.sh` (supprime les sauvegardes de plus de `BACKUP_KEEP_DAYS` × 24 h) et fichiers du serveur OVH dans `deploy/ovh/` (P2A26E1-219).
 
 ### Documenté
 - Déploiement sur le serveur OVH, reprise et ce qui reste non vérifié : `docs/10-deploiement-ovh.md` (P2A26E1-219).

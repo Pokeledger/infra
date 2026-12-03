@@ -45,6 +45,6 @@ mv "$partial" "$final"
 trap - EXIT
 echo "Sauvegarde écrite : $final ($(wc -c < "$final") octets)"
 
-# Nettoyage seulement APRÈS une sauvegarde réussie.
-find "$BACKUP_DIR" -maxdepth 1 -name 'pokeledger-*.dump' -type f -mtime +"$BACKUP_KEEP_DAYS" -print -delete \
+# Nettoyage seulement APRÈS une sauvegarde réussie. En minutes : « -mtime +N » laisserait un jour de trop.
+find "$BACKUP_DIR" -maxdepth 1 -name 'pokeledger-*.dump' -type f -mmin +"$((10#$BACKUP_KEEP_DAYS * 1440))" -print -delete \
   | sed 's/^/Ancienne sauvegarde supprimée : /'
