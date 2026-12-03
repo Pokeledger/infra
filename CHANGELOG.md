@@ -5,16 +5,20 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Non publié]
 
+## [0.4.1] - 2026-12-03
+
 ### Modifié
 - Règles de prix (accord de l'équipe du 2026-12-03) : RM-PRI-01 accepte `unlimited` et `unlimitedHolofoil` de Cardex, RM-PRI-04 garde un prix sans date avec la date de lecture, signalée.
 
 ### Ajouté
 - Une nouvelle étiquette de version (`v…`) demande la mise en ligne à pokeledger-infra (variable secrète `DEPLOIEMENT_TOKEN`).
-- Lancement automatique : pipeline « automatique » programmée sur `main`, qui ne déploie que du nouveau et ne retente pas seule une version en échec.
+
+## [0.4.0] - 2026-12-03
 
 ### Ajouté
+- Lancement automatique : pipeline « automatique » programmée sur `main`, qui ne déploie que du nouveau et ne retente pas seule une version en échec.
 - Pipeline Bitbucket « deployer » (bouton) : récupère les versions étiquetées de `main`, sauvegarde la base et déploie sans coupure (`deploy/ovh/livrer.sh`).
-- Déploiement sans coupure de `core-api` et `auth` sur le serveur OVH : deux places, montée par paliers, retour en arrière automatique (`deploy/ovh/deployer.sh`, `docs/11-deploiement-sans-coupure.md`). Pas encore installé sur le serveur.
+- Déploiement sans coupure de `core-api` et `auth` sur le serveur OVH : deux places, montée par paliers, retour en arrière automatique (`deploy/ovh/deployer.sh`, `docs/11-deploiement-sans-coupure.md`).
 
 ## [0.3.3] - 2026-12-03
 

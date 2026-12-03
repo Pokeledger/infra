@@ -53,6 +53,7 @@ Une nouvelle étiquette `v…` dans `core-api`, `auth`, `catalog-sync` ou infra 
 | Rien de nouveau | rien : ni sauvegarde ni redémarrage |
 | Un `main` pas encore étiqueté | s'arrête sans rien toucher ; l'étiquette suivante relancera |
 | Une version qui a déjà échoué (fichier `/opt/pokeledger/ECHECS`) | ne la retente pas ; publier une nouvelle version, ou lancer le bouton « deployer » |
+| Les réglages d'infra de cette version ont déjà échoué | ne déploie rien, même de nouveaux services ; lancer le bouton « deployer » |
 
 Réglages, une seule fois :
 
