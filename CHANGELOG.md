@@ -6,6 +6,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 ## [Non publié]
 
 ### Ajouté
+- Une nouvelle étiquette de version (`v…`) demande la mise en ligne à pokeledger-infra (variable secrète `DEPLOIEMENT_TOKEN`).
 - Lancement automatique : pipeline « automatique » programmée sur `main`, qui ne déploie que du nouveau et ne retente pas seule une version en échec.
 
 ### Ajouté
