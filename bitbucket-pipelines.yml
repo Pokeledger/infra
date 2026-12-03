@@ -1,4 +1,4 @@
-# Bitbucket Pipelines : ce qui tourne automatiquement sur les pull requests.
+# Bitbucket Pipelines : contrôles automatiques des pull requests, et mise en ligne (bouton).
 #
 # Deux étapes, lancées en parallèle à CHAQUE push dans la pull request :
 #   1. "Qualité du code" : un robot SANS IA qui vérifie les fichiers de ce repo.
@@ -24,6 +24,28 @@ definitions:
     npm: ~/.npm
 
 pipelines:
+  # Mise en ligne, lancée à la main depuis main (Pipelines > Run pipeline > custom: deployer).
+  # Tourne sur le serveur de production lui-même. Voir docs/11-deploiement-sans-coupure.md.
+  custom:
+    deployer:
+      - step:
+          name: Mettre en ligne sans coupure
+          runs-on: [self.hosted, linux.shell, pokeledger.deploy]
+          deployment: production
+          max-time: 90
+          script:
+            - bash deploy/ovh/livrer.sh
+    # Même chose, lancée toutes les heures par Pipelines > Schedules sur main.
+    # Ne fait rien s'il n'y a pas de nouvelle version étiquetée.
+    automatique:
+      - step:
+          name: Mettre en ligne les nouveautés de main
+          runs-on: [self.hosted, linux.shell, pokeledger.deploy]
+          deployment: production
+          max-time: 90
+          script:
+            - MODE=auto bash deploy/ovh/livrer.sh
+
   pull-requests:
     '**':
       - parallel:

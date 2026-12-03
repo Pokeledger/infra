@@ -93,6 +93,8 @@ Vérifié le 2 déc. 2026, depuis le serveur : 200 pour Auth et Core, certificat
 
 ## 3. Mettre à jour une version
 
+> Une fois installé, le [déploiement sans coupure](11-deploiement-sans-coupure.md) remplace cette procédure pour `core-api` et `auth`.
+
 Principe : les images sont **construites sur le serveur** (`docker compose build`, directive `build:` du compose), à partir du code
 présent dans `services/<dépôt>`. Il n'y a pas de registre d'images.
 

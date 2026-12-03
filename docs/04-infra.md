@@ -54,6 +54,8 @@ Chaque service d'application reçoit seulement les variables dont il a besoin
 (`DATABASE_URL` avec **son** rôle, `REDIS_URL`).
 Les services écoutent sur `PORT=3000` **dans** le conteneur ; seul le port hôte diffère.
 
+> Serveur OVH : les réglages propres au serveur (`deploy/ovh/`, dont `AUTH_TRUST_PROXY` et les places bleu/vert de `core-api` et `auth`) sont décrits dans [10](10-deploiement-ovh.md) et [11](11-deploiement-sans-coupure.md).
+
 ## Variables d'environnement (`.env`)
 
 
