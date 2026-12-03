@@ -29,6 +29,18 @@ certificats Let's Encrypt, et renvoie `http` vers `https`. Postgres, Redis, Core
 Le **portail admin est public** : `https://pokeledger.trade` y mène, à travers Caddy. Ses ports d'hôte (admin sur `127.0.0.1:3002`) et celui
 d'Adminer (`127.0.0.1:8080`), eux, ne répondent que sur le serveur (tunnel SSH). Adminer n'a aucun nom de domaine.
 
+### Réglage obligatoire d'Auth derrière Caddy
+
+`AUTH_TRUST_PROXY: "1"` (posé dans `deploy/ovh/docker-compose.override.yml`) : un seul proxy devant Auth, Caddy.
+Sans lui, Auth voit l'adresse de Caddy pour tout le monde et les limites par IP (connexion, inscription, limite générale)
+sont communes à tous les utilisateurs.
+
+Posé et vérifié sur le serveur le 3 déc. 2026, avec des demandes sans effet sur `/auth/refresh` : avant, deux adresses
+différentes vidaient le même compteur ; après, chacune a le sien, et un en-tête `X-Forwarded-For` inventé ne donne pas un
+compteur neuf.
+
+Reste commun : les connexions faites par le portail admin, qui appelle Auth directement sans transmettre l'adresse du visiteur.
+
 ### Réglages obligatoires du portail admin en https
 
 Le `.env` du serveur **doit** contenir ces trois lignes (les défauts de `.env.example` sont faits pour le poste local et ne conviennent pas en public) :

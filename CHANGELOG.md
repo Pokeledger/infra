@@ -3,6 +3,13 @@
 Toutes les modifications notables de PokeLedger Infra sont consignées ici.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet suit le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [0.3.3] - 2026-12-03
+
+Correctif urgent : un seul réglage change.
+
+### Corrigé
+- Serveur OVH : `AUTH_TRUST_PROXY=1` pour Auth. Les limites de tentatives par adresse étaient communes à tous les utilisateurs, Auth voyant l'adresse de Caddy.
+
 ## [0.3.2] - 2026-12-02
 
 ### Ajouté
