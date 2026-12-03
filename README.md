@@ -60,6 +60,12 @@ catalog-sync n'est **jamais** exposé en HTTP. L'import/export est un module de 
 Dans PostgreSQL, le schéma `catalog` appartient à Core; catalog-sync peut y créer ses tables,
 que Core peut lire sans les modifier.
 
+Pour les cartes sans prix market, catalog-sync interroge tcgcsv puis TCGdex ;
+Core n'appelle aucune de ces API. Les correspondances non vérifiées et les pannes
+sont signalées, les prix existants sont conservés. Les intervalles et délais sont
+configurables dans `.env` : voir [la documentation infra](docs/04-infra.md#variables-denvironnement-env)
+et le README de catalog-sync pour les limites, la couverture et les licences.
+
 ### Se connecter sans frontend
 
 Avec Auth démarré, Bash, `curl` et `python3` :
