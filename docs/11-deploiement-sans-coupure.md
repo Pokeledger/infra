@@ -85,6 +85,15 @@ Des faux utilisateurs, dont un compte connecté, envoyaient des demandes pendant
 | auth v0.3.0 vers v0.3.1 | en service | 33 286, toutes en 200 ; la session ouverte avant fonctionne après |
 | nouvelle version tuée à 25 % | retour en arrière | 9 238, toutes en 200 |
 
+Répétition complète de `livrer.sh` le 3 déc. 2026 sur une copie du serveur (Mac, 30 s par palier), de la vraie configuration actuelle vers les versions de `main` :
+
+| Essai | Résultat | Demandes core et auth |
+|---|---|---|
+| première installation | 3 services en service | environ 35 ratées sur 15 500 par entrée, pendant la recréation de Caddy |
+| déploiement suivant, en automatique | en service, bascule vert vers bleu | environ 48 000, 0 ratée |
+| automatique sans nouveauté | rien n'est touché | 0 ratée |
+| version d'auth cassée exprès | jamais servie, ancien code remis, pas retentée au tour suivant | 0 ratée |
+
 ## Limites connues
 
 - **Base partagée** : les deux versions utilisent la même base, déjà migrée. Une migration doit seulement ajouter.
@@ -95,7 +104,7 @@ Des faux utilisateurs, dont un compte connecté, envoyaient des demandes pendant
 - Les demandes d'essai ne visitent qu'une adresse (`/sets` pour Core, `/health/ready` pour Auth) ; une panne ailleurs n'est vue que par les vraies demandes.
 - Une demande qui modifie des données, en cours au moment d'une panne, peut échouer.
 - Le lancement automatique passe toutes les heures : ce n'est pas immédiat.
-- La pipeline n’a **pas encore tourné sur le serveur** ; `livrer.sh` est essayé avec de faux dépôts (`node --test scripts/livrer.test.mjs scripts/surveiller.test.mjs`).
+- La pipeline n’a **pas encore tourné sur le serveur** ; `livrer.sh` est aussi essayé avec de faux dépôts (`node --test scripts/livrer.test.mjs scripts/surveiller.test.mjs`).
 - L'exécuteur ne redémarre pas seul après un redémarrage du serveur.
 - Toute personne qui peut écrire dans le dépôt infra peut faire exécuter des commandes sur le serveur par cet exécuteur.
 - Le portail admin n'est pas redéployé par cette pipeline.
