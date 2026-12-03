@@ -1,14 +1,86 @@
-api.pokeledger.trade {
-	encode gzip
-	reverse_proxy core-api:3000
+# Ces règles ne changent JAMAIS pendant un déploiement. Seuls les « drapeaux » (fichiers vides dans
+# /drapeaux) changent : voir docs/11-deploiement-sans-coupure.md.
+#
+# core-api et auth ont deux places : bleu (core-api, auth) et vert (core-api-vert, auth-vert).
+# Drapeau présent -> vert. Pas de drapeau -> bleu.
+
+# Envoie à la place choisie ; si elle ne répond plus du tout, la demande part vers l'autre (secours).
+# Le journal note la place CHOISIE (cible) et celle qui a vraiment répondu (servi).
+(vers) {
+	log_append cible {args[0]}
+	log_append servi {http.reverse_proxy.upstream.hostport}
+	reverse_proxy {args[0]}:3000 {args[1]}:3000 {
+		lb_policy first
+		lb_try_duration 3s
+		lb_try_interval 100ms
+		fail_duration 2s
+		transport http {
+			dial_timeout 1s
+		}
+	}
 }
 
-auth.pokeledger.trade {
-	encode gzip
-	reverse_proxy auth:3000
+# paliers <dossier des drapeaux> <hôte bleu> <hôte vert>
+(paliers) {
+	log {
+		output stdout
+		format json
+	}
+
+	# Avec un jeton : sa première lettre choisit le drapeau (même jeton = même version).
+	@avecJeton header_regexp jeton Authorization "^Bearer ([A-Za-z0-9_-])"
+	handle @avecJeton {
+		@drapeauJeton file {
+			root /drapeaux/{args[0]}
+			try_files /jeton/{re.jeton.1}
+		}
+		handle @drapeauJeton {
+			import vers {args[2]} {args[1]}
+		}
+		handle {
+			import vers {args[1]} {args[2]}
+		}
+	}
+
+	# Sans jeton : numéro au hasard donné par Caddy à chaque demande.
+	handle {
+		@tirage vars_regexp tirage {http.request.uuid} "^([0-9a-f]{2})"
+		handle @tirage {
+			@drapeauTirage file {
+				root /drapeaux/{args[0]}
+				try_files /tirage/{re.tirage.1}
+			}
+			handle @drapeauTirage {
+				import vers {args[2]} {args[1]}
+			}
+			handle {
+				import vers {args[1]} {args[2]}
+			}
+		}
+	}
 }
 
-pokeledger.trade {
+{$SITE_API:api.pokeledger.trade} {
+	encode gzip
+	import paliers core core-api core-api-vert
+}
+
+{$SITE_AUTH:auth.pokeledger.trade} {
+	encode gzip
+	import paliers auth auth auth-vert
+}
+
+{$SITE_ADMIN:pokeledger.trade} {
 	encode gzip
 	reverse_proxy admin:3000
+}
+
+# Entrées internes : le portail admin et le script de déploiement passent par ici, avec les mêmes paliers.
+# Jamais ouvertes sur Internet (publiées sur 127.0.0.1 seulement).
+:8001 {
+	import paliers core core-api core-api-vert
+}
+
+:8002 {
+	import paliers auth auth auth-vert
 }
