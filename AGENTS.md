@@ -13,6 +13,7 @@ code, les identifiants, les noms de tables/colonnes/routes.
 | Toucher schémas / rôles / droits SQL | [docs/03-architecture.md](docs/03-architecture.md) §Base de données + [docs/04-infra.md](docs/04-infra.md) §Rôles |
 | Vocabulaire ambigu (finition, double, secret rare…) | [docs/08-glossaire.md](docs/08-glossaire.md) |
 | Tu hésites entre deux documents contradictoires | [docs/09-points-ouverts.md](docs/09-points-ouverts.md) |
+| Toucher au serveur de production (OVH), le mettre à jour, le sauvegarder ou le restaurer | [docs/10-deploiement-ovh.md](docs/10-deploiement-ovh.md) |
 
 Ordre de priorité des sources en cas de conflit :
 1. Réponses du client ([docs/05-decisions-client.md](docs/05-decisions-client.md))
