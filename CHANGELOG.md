@@ -3,10 +3,19 @@
 Toutes les modifications notables de PokeLedger Infra sont consignées ici.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet suit le [versionnement sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.3.1] - 2026-11-25
 
 ### Modifié
 - Photos de possession (P2A26E1-207) : la variable `CORE_PUBLIC_URL` est retirée de `docker-compose.yml`, de `.env.example` et de `docs/04-infra.md`. Core renvoie maintenant `photoUrl` comme un chemin relatif à son adresse (comme les photos des classeurs partagés) et n'a plus besoin de ce réglage. À déployer avec la PR correspondante de pokeledger-core-api ; une variable `CORE_PUBLIC_URL` restée dans un `.env` existant est simplement ignorée.
+
+## [0.3.0] - 2026-11-25
+
+### Ajouté
+- Docker Compose transmet à Auth les paramètres d'envoi de courriel `AUTH_MAIL_*` et `AUTH_SMTP_*` (P2A26E1-194).
+- Le portail admin est intégré à Docker Compose (profil `admin`, accessible depuis la machine seulement) ; `start-all.sh` génère la clé `ADMIN_SESSION_KEY` dans `.env` sans l'afficher (P2A26E1-206).
+
+### Documenté
+- Règles de confirmation d'un échange terminé (P2A26E1-198), suppression de compte (P2A26E1-199, RM-ACC-11), chargement du catalogue à la demande (P2A26E1-203) et codes de pagination de catalog-sync (P2A26E1-197).
 
 ## [0.2.0-preview] - 2026-11-19
 
