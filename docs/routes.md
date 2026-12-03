@@ -231,7 +231,7 @@ Sans session valide : `401`. Réponse `200` : `{ currency, estimatedAt, total, i
   contrat de l'app exige un code ISO 4217 : renvoyer `null` ou un champ en plus changerait ce contrat. Le choix est posé au client dans A28.
 - `estimatedAt` est l'heure de la requête. L'âge de chaque prix est dans `referencedAt` de sa ligne : les dates
   peuvent différer d'une ligne à l'autre ; le plus ancien est le plus petit `referencedAt` (RM-PRI-04).
-- Chaque ligne (une carte et une finition) porte soit `price { amount, source, referencedAt }` (prix `market`
+- Chaque ligne (une carte et une finition) porte soit `price { amount, source, referencedAt, referencedAtIsReadDate }` (`true` : date de lecture, RM-PRI-04 ; prix `market`
   TCGplayer de la finition possédée), soit `missingReason: "unknown"`. Ce motif unique couvre une carte personnelle,
   une extension tcgdex (sans prix) et une carte jamais synchronisée avec un prix : le contrat de l'app n'en connaît
   pas d'autre. Trois motifs sont envisagés (carte personnelle, source sans prix, pas encore synchronisée) ; les ajouter n'est pas bloquant pour la validation client. Cela changerait le contrat de l'app : à décider avec le client et le frontend (A28).
