@@ -57,7 +57,7 @@ autoriser sur le serveur distant (ticket P2A26E1-219). La source du prix est con
 | 1 | Fournisseurs de repli et ordre (§2) | Équipe / PO | tcgcsv.com puis TCGdex |
 | 2 | Devise : le prix Cardmarket est en EUR, RM-PRI-03 impose une seule devise par réponse | Client / PO / Android | USD seulement ; ne pas activer l'étage EUR |
 | 3 | Règle du produit de base de tcgcsv (plusieurs produits portent le même numéro : variantes, tampons) : +13 cartes sur 244 | Équipe | l'accepter, en signalant les cartes sans correspondance certaine |
-| 4 | Prix `1st Edition` et `Unlimited` des cartes anciennes (RM-PRI-01 les ignore) | Équipe / PO | à trancher ; touche déjà Cardex (les 7 cartes anciennes sans prix de l'échantillon, toutes de `neo2`) |
+| 4 | Prix `1st Edition` et `Unlimited` des cartes anciennes (RM-PRI-01) | Équipe / PO | Cardex : tranché le 2026-12-03 (`unlimited` accepté, 1re édition ignorée) ; sources de repli : à trancher (les 7 cartes anciennes sans prix de l'échantillon, toutes de `neo2`) |
 | 5 | Risque de licence (§3) | Équipe / PO | l'accepter pour un projet de session non commercial, ou obtenir l'accord écrit avant toute publication |
 | 6 | Qui tient la table de correspondance extension Cardex → groupe tcgcsv / extension TCGdex | Équipe | les deux sources n'ont pas les mêmes identifiants que Cardex ; 28 extensions testées, 171 non |
 

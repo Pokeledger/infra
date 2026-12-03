@@ -5,6 +5,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Non publié]
 
+### Modifié
+- Règles de prix (accord de l'équipe du 2026-12-03) : RM-PRI-01 accepte `unlimited` et `unlimitedHolofoil` de Cardex, RM-PRI-04 garde un prix sans date avec la date de lecture, signalée.
+
 ### Ajouté
 - Une nouvelle étiquette de version (`v…`) demande la mise en ligne à pokeledger-infra (variable secrète `DEPLOIEMENT_TOKEN`).
 - Lancement automatique : pipeline « automatique » programmée sur `main`, qui ne déploie que du nouveau et ne retente pas seule une version en échec.

@@ -109,7 +109,7 @@ Marketplace (migrations de Core dans `collection`) : `profiles.id` est l'identif
 | Cartes locales | RM-CAT-12 | carte avec `owner_id`, sans `provider_id`, sans set officiel |
 | Extensions découvertes | RM-CAT-08 | table `(user_id, set_id)` |
 | Journal de sync | RM-CAT-15 | `catalog.sync_runs` : mode, statut, début/fin, compteurs, erreur, **point de reprise** |
-| Prix par finition | FA03 | `catalog.card_prices` (migration de catalog-sync, PR 18 du repo catalog-sync) : `(card_id, finish)` unique, `amount`, `currency`, `source`, `referenced_at` ; lue par Core |
+| Prix par finition | FA03 | `catalog.card_prices` (migration de catalog-sync, PR 18 du repo catalog-sync) : `(card_id, finish)` unique, `amount`, `currency`, `source`, `referenced_at`, `referenced_at_is_read_date` ; lue par Core |
 | Rôle admin | RM-ACC-15 | `auth.users.role` (`user` \| `admin`) |
 | Ordre des classeurs | RM-BND-05 | `position` dans `binder_cards` |
 | Inventaire = classeur par défaut | RM-BND-09 | **virtuel** : pas de ligne dans `binders` ; l'API lit `collection.items` du compte |
