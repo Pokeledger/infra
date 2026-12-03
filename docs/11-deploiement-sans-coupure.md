@@ -42,6 +42,19 @@ sudo ./deployer.sh core-api vX.Y.Z
 
 Réglages possibles : `PALIERS`, `OBSERVATION` (s), `INTERVALLE` (s), `SEUIL` (%), `ESSAIS`.
 
+## Lancement automatique
+
+Bitbucket, dépôt infra : **Pipelines → Schedules**, branche `main`, pipeline **custom: automatique**, toutes les heures.
+Une nouvelle version arrivée sur `main` **et étiquetée** est donc en ligne en moins d'une heure, plus le temps des paliers.
+
+| Situation | Ce que fait le lancement automatique |
+|---|---|
+| Rien de nouveau | rien : ni sauvegarde ni redémarrage |
+| Un `main` pas encore étiqueté | attend le tour suivant, sans rien toucher |
+| Une version qui a déjà échoué (fichier `/opt/pokeledger/ECHECS`) | ne la retente pas ; publier une nouvelle version, ou lancer le bouton « deployer » |
+
+Pour l'arrêter : supprimer la programmation dans **Pipelines → Schedules**.
+
 ## Préparer le serveur (une seule fois)
 
 1. Exécuteur Bitbucket « Linux Shell » du dépôt infra, étiquette `pokeledger.deploy` (fait le 3 déc. 2026, lancé dans `tmux`).
@@ -72,6 +85,15 @@ Des faux utilisateurs, dont un compte connecté, envoyaient des demandes pendant
 | auth v0.3.0 vers v0.3.1 | en service | 33 286, toutes en 200 ; la session ouverte avant fonctionne après |
 | nouvelle version tuée à 25 % | retour en arrière | 9 238, toutes en 200 |
 
+Répétition complète de `livrer.sh` le 3 déc. 2026 sur une copie du serveur (Mac, 30 s par palier), de la vraie configuration actuelle vers les versions de `main` :
+
+| Essai | Résultat | Demandes core et auth |
+|---|---|---|
+| première installation | 3 services en service | environ 35 ratées sur 15 500 par entrée, pendant la recréation de Caddy |
+| déploiement suivant, en automatique | en service, bascule vert vers bleu | environ 48 000, 0 ratée |
+| automatique sans nouveauté | rien n'est touché | 0 ratée |
+| version d'auth cassée exprès | jamais servie, ancien code remis, pas retentée au tour suivant | 0 ratée |
+
 ## Limites connues
 
 - **Base partagée** : les deux versions utilisent la même base, déjà migrée. Une migration doit seulement ajouter.
@@ -81,8 +103,8 @@ Des faux utilisateurs, dont un compte connecté, envoyaient des demandes pendant
 - La purge des comptes supprimés de core-api tourne dans les deux versions.
 - Les demandes d'essai ne visitent qu'une adresse (`/sets` pour Core, `/health/ready` pour Auth) ; une panne ailleurs n'est vue que par les vraies demandes.
 - Une demande qui modifie des données, en cours au moment d'une panne, peut échouer.
-- Pas encore de lancement automatique à l'arrivée sur `main` : bouton seulement.
-- La pipeline n’a **pas encore tourné sur le serveur** ; `livrer.sh` est essayé avec de faux dépôts (`node --test scripts/livrer.test.mjs scripts/surveiller.test.mjs`).
+- Le lancement automatique passe toutes les heures : ce n'est pas immédiat.
+- La pipeline n’a **pas encore tourné sur le serveur** ; `livrer.sh` est aussi essayé avec de faux dépôts (`node --test scripts/livrer.test.mjs scripts/surveiller.test.mjs`).
 - L'exécuteur ne redémarre pas seul après un redémarrage du serveur.
 - Toute personne qui peut écrire dans le dépôt infra peut faire exécuter des commandes sur le serveur par cet exécuteur.
 - Le portail admin n'est pas redéployé par cette pipeline.

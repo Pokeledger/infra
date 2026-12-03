@@ -35,6 +35,16 @@ pipelines:
           max-time: 90
           script:
             - bash deploy/ovh/livrer.sh
+    # Même chose, lancée toutes les heures par Pipelines > Schedules sur main.
+    # Ne fait rien s'il n'y a pas de nouvelle version étiquetée.
+    automatique:
+      - step:
+          name: Mettre en ligne les nouveautés de main
+          runs-on: [self.hosted, linux.shell, pokeledger.deploy]
+          deployment: production
+          max-time: 90
+          script:
+            - MODE=auto bash deploy/ovh/livrer.sh
 
   pull-requests:
     '**':
