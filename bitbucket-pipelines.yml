@@ -35,7 +35,7 @@ pipelines:
           max-time: 90
           script:
             - bash deploy/ovh/livrer.sh
-    # Même chose, lancée toutes les heures par Pipelines > Schedules sur main.
+    # Même chose, demandée par la sonnette à chaque nouvelle étiquette de version.
     # Ne fait rien s'il n'y a pas de nouvelle version étiquetée.
     automatique:
       - step:
@@ -45,6 +45,17 @@ pipelines:
           max-time: 90
           script:
             - MODE=auto bash deploy/ovh/livrer.sh
+
+  # Une nouvelle étiquette de version (v1.2.3) prévient pokeledger-infra, qui met en ligne.
+  # Demande la variable secrète DEPLOIEMENT_TOKEN. Voir pokeledger-infra, docs/11.
+  tags:
+    'v*':
+      - step:
+          name: Prévenir le déploiement
+          runs-on: [self.hosted, linux, pokeledger.ci]
+          max-time: 5
+          script:
+            - node scripts/sonner-deploiement.mjs
 
   pull-requests:
     '**':
@@ -85,6 +96,7 @@ pipelines:
                     exit 1
                   fi
                   node --test scripts/prepare-review.test.mjs
+                  node --test scripts/sonner-deploiement.test.mjs
                   apt-get update && apt-get install -y jq
                   npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.314
                   AUTH="Authorization: Bearer $BITBUCKET_REVIEW_TOKEN"

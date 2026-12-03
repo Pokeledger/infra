@@ -1,6 +1,6 @@
 # 11 — Déploiement sans coupure (core-api et auth)
 
-Document **vivant**. Essayé le 3 déc. 2026 sur un Mac avec les vraies images ; **pas encore installé sur le serveur**.
+Document **vivant**. Installé sur le serveur OVH le 3 déc. 2026 (pipeline infra n° 102, bouton « deployer »).
 
 ## Comment ça marche
 
@@ -44,17 +44,26 @@ Réglages possibles : `PALIERS`, `OBSERVATION` (s), `INTERVALLE` (s), `SEUIL` (%
 
 ## Lancement automatique
 
-Bitbucket, dépôt infra : **Pipelines → Schedules**, branche `main`, pipeline **custom: automatique**, toutes les heures.
-Une nouvelle version arrivée sur `main` **et étiquetée** est donc en ligne en moins d'une heure, plus le temps des paliers.
+Une nouvelle étiquette `v…` dans `core-api`, `auth`, `catalog-sync` ou infra lance une petite pipeline (« la sonnette »,
+`scripts/sonner-deploiement.mjs`, même fichier dans les quatre dépôts). Elle demande à Bitbucket de lancer dans infra la pipeline
+**custom: automatique** sur `main`. Rien ne tourne quand il n'y a pas de nouvelle étiquette.
 
 | Situation | Ce que fait le lancement automatique |
 |---|---|
 | Rien de nouveau | rien : ni sauvegarde ni redémarrage |
-| Un `main` pas encore étiqueté | attend le tour suivant, sans rien toucher |
+| Un `main` pas encore étiqueté | s'arrête sans rien toucher ; l'étiquette suivante relancera |
 | Une version qui a déjà échoué (fichier `/opt/pokeledger/ECHECS`) | ne la retente pas ; publier une nouvelle version, ou lancer le bouton « deployer » |
 | Les réglages d'infra de cette version ont déjà échoué | ne déploie rien, même de nouveaux services ; lancer le bouton « deployer » |
 
-Pour l'arrêter : supprimer la programmation dans **Pipelines → Schedules**.
+Réglages, une seule fois :
+
+1. Dépôt infra → **Repository settings → Access tokens** : une clé avec les droits **Pipelines : Read et Write**.
+2. Dans chacun des quatre dépôts → **Repository settings → Repository variables** : `DEPLOIEMENT_TOKEN`, case **Secured** cochée.
+
+La clé **expire** : à sa date, la sonnette échoue (code 401) et il faut en créer une autre. La sonnette tourne sur un exécuteur
+`pokeledger.ci` : sans exécuteur en ligne au moment de l'étiquette, rien ne part (relancer la pipeline de l'étiquette, ou le bouton).
+
+Pour l'arrêter : retirer la variable `DEPLOIEMENT_TOKEN` ou supprimer la clé.
 
 ## Préparer le serveur (une seule fois)
 
@@ -95,6 +104,9 @@ Répétition complète de `livrer.sh` le 3 déc. 2026 sur une copie du serveur (
 | automatique sans nouveauté | rien n'est touché | 0 ratée |
 | version d'auth cassée exprès | jamais servie, ancien code remis, pas retentée au tour suivant | 0 ratée |
 
+Sur le serveur (3 déc. 2026, première installation, 5 min par palier) : 3 services mis en ligne, environ 21 000 demandes d'essai,
+4 ratées, toutes pendant la recréation de Caddy.
+
 ## Limites connues
 
 - **Base partagée** : les deux versions utilisent la même base, déjà migrée. Une migration doit seulement ajouter.
@@ -104,8 +116,8 @@ Répétition complète de `livrer.sh` le 3 déc. 2026 sur une copie du serveur (
 - La purge des comptes supprimés de core-api tourne dans les deux versions.
 - Les demandes d'essai ne visitent qu'une adresse (`/sets` pour Core, `/health/ready` pour Auth) ; une panne ailleurs n'est vue que par les vraies demandes.
 - Une demande qui modifie des données, en cours au moment d'une panne, peut échouer.
-- Le lancement automatique passe toutes les heures : ce n'est pas immédiat.
-- La pipeline n’a **pas encore tourné sur le serveur** ; `livrer.sh` est aussi essayé avec de faux dépôts (`node --test scripts/livrer.test.mjs scripts/surveiller.test.mjs`).
+- La clé de la sonnette permet de lancer des pipelines d'infra : toute personne qui peut écrire dans un des quatre dépôts peut la lire.
+- `livrer.sh` est aussi essayé avec de faux dépôts (`node --test scripts/livrer.test.mjs scripts/surveiller.test.mjs`).
 - L'exécuteur ne redémarre pas seul après un redémarrage du serveur.
 - Toute personne qui peut écrire dans le dépôt infra peut faire exécuter des commandes sur le serveur par cet exécuteur.
 - Le portail admin n'est pas redéployé par cette pipeline.
