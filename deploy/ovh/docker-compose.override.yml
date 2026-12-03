@@ -1,0 +1,36 @@
+# Serveur OVH : seul Caddy (80/443) est public. Postgres, Redis, Core et Auth restent dans le réseau Docker.
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      core-api: { condition: service_healthy }
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+  redis:
+    ports: !reset []
+    restart: unless-stopped
+  adminer:
+    restart: unless-stopped
+  core-api:
+    ports: !reset []
+    restart: unless-stopped
+  auth:
+    ports: !reset []
+    restart: unless-stopped
+  admin:
+    restart: unless-stopped
+  catalog-sync:
+    restart: unless-stopped
+volumes:
+  caddy_data:
+  caddy_config:

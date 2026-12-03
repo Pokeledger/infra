@@ -3,6 +3,16 @@
 Toutes les modifications notables de PokeLedger Infra sont consignées ici.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet suit le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [0.3.2] - 2026-12-02
+
+### Ajouté
+- Docker Compose transmet à catalog-sync les réglages des prix de secours `TCGCSV_MIN_INTERVAL_MS`, `TCGDEX_MIN_INTERVAL_MS`, `PRICE_API_TIMEOUT_MS` (P2A26E1-213).
+- Sauvegarde de la base : `scripts/backup-db.sh` (supprime les sauvegardes de plus de `BACKUP_KEEP_DAYS` × 24 h) et fichiers du serveur OVH dans `deploy/ovh/` (P2A26E1-219).
+
+### Documenté
+- Déploiement sur le serveur OVH, reprise et ce qui reste non vérifié : `docs/10-deploiement-ovh.md` (P2A26E1-219).
+- Fournisseur de courriel tranché (A22, P2A26E1-217) et proposition de sources de prix de repli (P2A26E1-214).
+
 ## [0.3.1] - 2026-11-25
 
 ### Modifié

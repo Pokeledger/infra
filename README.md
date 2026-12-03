@@ -60,6 +60,12 @@ catalog-sync n'est **jamais** exposé en HTTP. L'import/export est un module de 
 Dans PostgreSQL, le schéma `catalog` appartient à Core; catalog-sync peut y créer ses tables,
 que Core peut lire sans les modifier.
 
+Pour les cartes sans prix market, catalog-sync interroge tcgcsv puis TCGdex ;
+Core n'appelle aucune de ces API. Les correspondances non vérifiées et les pannes
+sont signalées, les prix existants sont conservés. Les intervalles et délais sont
+configurables dans `.env` : voir [la documentation infra](docs/04-infra.md#variables-denvironnement-env)
+et le README de catalog-sync pour les limites, la couverture et les licences.
+
 ### Se connecter sans frontend
 
 Avec Auth démarré, Bash, `curl` et `python3` :
@@ -126,6 +132,7 @@ Tout est dans [docs/](docs/README.md). Points d'entrée :
 | Standards, Git flow, définition de terminé | [docs/07-standards.md](docs/07-standards.md) |
 | Un terme (finition, double, set secret…) | [docs/08-glossaire.md](docs/08-glossaire.md) |
 | Points ouverts et incohérences entre documents | [docs/09-points-ouverts.md](docs/09-points-ouverts.md) |
+| Le serveur OVH : état, mise à jour, sauvegarde, reprise | [docs/10-deploiement-ovh.md](docs/10-deploiement-ovh.md) |
 
 **Agents IA** (Claude Code, Cursor, Copilot…) : lire d'abord [AGENTS.md](AGENTS.md).
 

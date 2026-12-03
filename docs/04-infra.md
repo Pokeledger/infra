@@ -68,15 +68,24 @@ Les services écoutent sur `PORT=3000` **dans** le conteneur ; seul le port hôt
 | `CATALOG_SYNC_DB_PASSWORD`                              | Rôle `catalog_sync_svc`                                                    | idem                                                                           |
 | `CARDEX_BASE_URL`, `CARDEX_API_KEY`                     | API catalogue — **catalog-sync seulement** (Core ne parle jamais à Cardex) | Clé reçue par courriel via `POST /api/keys/register` ; **ne jamais committer** |
 | `CARDEX_EXTRA_SECRET_RARITIES`                          | **Facultatif** : **ajoute** des raretés à la liste fixe des raretés « secrètes » (RM-CAT-05), sans la remplacer — **catalog-sync seulement** | Laisser vide en usage normal (liste dans `secret-rarities.ts` de catalog-sync). Une synchro **complète** est nécessaire après un changement (la synchro incrémentale ignore les sets inchangés) |
+| `TCGCSV_MIN_INTERVAL_MS`, `TCGDEX_MIN_INTERVAL_MS` | Espacement des requêtes de prix dans catalog-sync uniquement | 250 ms (minimum 100) et 300 ms (minimum 1) par défaut ; aucune clé |
+| `PRICE_API_TIMEOUT_MS` | Délai des sources de prix de repli, catalog-sync uniquement | 10 000 ms par défaut ; entier positif |
 | `POSTGRES_PORT`, `ADMINER_PORT`, `REDIS_PORT`, `CORE_PORT`, `AUTH_PORT` | Ports hôte | Changer si conflit local ; Adminer est lié à `127.0.0.1` |
+
+Les sources de repli sont tcgcsv puis TCGdex (prix market en USD, sans clé).
+Après trois pannes réseau, réponses 429 ou 5xx consécutives, la source concernée
+est suspendue jusqu'à la prochaine synchronisation ; les diagnostics le signalent.
+Les espacements sont propres au processus : ils ne constituent pas un compteur
+distribué du quota tcgcsv de 10 000 requêtes par 24 h. Les droits de réutilisation
+des prix amont restent à valider avant publication.
 
 
 > Changer un `*_DB_PASSWORD` **après** le premier démarrage ne change **pas** le rôle
 > existant (le script d'init ne rejoue pas) : `./reset-all.sh` (efface les données) ou
 > `ALTER ROLE … PASSWORD …` manuel.
 
-À venir probablement (pas encore dans le compose) : configuration d'envoi de courriel
-(mot de passe oublié), durées de vie des tokens.
+À venir probablement (pas encore dans le compose) : durées de vie des tokens. La configuration
+d'envoi de courriel (mot de passe oublié) est déjà dans le compose et dans le tableau ci-dessus.
 À ajouter à `.env.example` **et** à ce tableau quand introduit.
 
 ## Rôles et schémas Postgres

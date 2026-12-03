@@ -1,0 +1,14 @@
+api.pokeledger.trade {
+	encode gzip
+	reverse_proxy core-api:3000
+}
+
+auth.pokeledger.trade {
+	encode gzip
+	reverse_proxy auth:3000
+}
+
+pokeledger.trade {
+	encode gzip
+	reverse_proxy admin:3000
+}

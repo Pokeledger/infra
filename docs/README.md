@@ -14,7 +14,9 @@ d'orchestration parce qu'il est le seul à voir **tous** les services.
 | 07 | [Standards](07-standards.md) | Code, sécurité, tests, Git flow, DoD | Stable |
 | 08 | [Glossaire](08-glossaire.md) | Définitions des termes métier et techniques | Stable |
 | 09 | [Points ouverts](09-points-ouverts.md) | Décisions à prendre + incohérences entre sources | **À consulter souvent** |
+| 10 | [Déploiement OVH](10-deploiement-ovh.md) | Serveur de production : état vérifié, mise à jour, sauvegarde, reprise, ce qui reste non vérifié | Vivant (P2A26E1-219) |
 | – | [Proposition catalogue à la demande](proposition-catalogue-a-la-demande.md) | P2A26E1-203 : chargement Cardex via catalog-sync (contrat, limites, plan) | **Proposition** à valider |
+| – | [Proposition prix supplémentaires](proposition-prix-supplementaires.md) | P2A26E1-214 : sources de repli pour les prix (chaîne, mesure, risques, décisions) | **Proposition** à valider |
 
 ## Comment lire selon son rôle
 

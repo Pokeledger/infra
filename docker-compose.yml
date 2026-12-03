@@ -139,6 +139,9 @@ services:
       CARDEX_BASE_URL: ${CARDEX_BASE_URL:-https://cardex-api.dev}
       CARDEX_API_KEY: ${CARDEX_API_KEY:-}
       CARDEX_EXTRA_SECRET_RARITIES: ${CARDEX_EXTRA_SECRET_RARITIES:-}
+      TCGCSV_MIN_INTERVAL_MS: ${TCGCSV_MIN_INTERVAL_MS:-250}
+      TCGDEX_MIN_INTERVAL_MS: ${TCGDEX_MIN_INTERVAL_MS:-300}
+      PRICE_API_TIMEOUT_MS: ${PRICE_API_TIMEOUT_MS:-10000}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
