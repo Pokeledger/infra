@@ -82,7 +82,7 @@ Des faux utilisateurs, dont un compte connecté, envoyaient des demandes pendant
 - Les demandes d'essai ne visitent qu'une adresse (`/sets` pour Core, `/health/ready` pour Auth) ; une panne ailleurs n'est vue que par les vraies demandes.
 - Une demande qui modifie des données, en cours au moment d'une panne, peut échouer.
 - Pas encore de lancement automatique à l'arrivée sur `main` : bouton seulement.
-- La pipeline n’a **pas encore tourné sur le serveur** ; `livrer.sh` est essayé avec de faux dépôts (`node --test scripts/livrer.test.mjs`).
+- La pipeline n’a **pas encore tourné sur le serveur** ; `livrer.sh` est essayé avec de faux dépôts (`node --test scripts/livrer.test.mjs scripts/surveiller.test.mjs`).
 - L'exécuteur ne redémarre pas seul après un redémarrage du serveur.
 - Toute personne qui peut écrire dans le dépôt infra peut faire exécuter des commandes sur le serveur par cet exécuteur.
 - Le portail admin n'est pas redéployé par cette pipeline.

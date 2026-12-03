@@ -3,18 +3,23 @@ juger HOTE SEUIL      : lit le journal de Caddy et dit si la nouvelle version se
 import json
 import sys
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 MINIMUM = 100  # en dessous, on n'a pas assez vu pour dire que tout va bien
+EN_MEME_TEMPS = 10  # une par une, un service lent allongerait la tranche jugée et cacherait une erreur
 
 
 def essais(nombre, lettre, url):
-    for _ in range(int(nombre)):
+    def une(_):
         # Faux jeton : il ne donne accès à rien, sa première lettre choisit seulement la place.
         demande = urllib.request.Request(url, headers={"Authorization": f"Bearer {lettre}essai-du-deploiement"})
         try:
             urllib.request.urlopen(demande, timeout=5).read()
         except Exception:
             pass  # le résultat est noté dans le journal de Caddy, c'est lui qu'on juge
+
+    with ThreadPoolExecutor(max_workers=EN_MEME_TEMPS) as equipe:
+        list(equipe.map(une, range(int(nombre))))
 
 
 def juger(hote, seuil):

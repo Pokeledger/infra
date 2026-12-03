@@ -36,6 +36,7 @@ trap 'rm -rf "$TRAVAIL"' EXIT
 # 1. Récupérer le code. Rien ne change sur le serveur tant que tout n'est pas là.
 A_DEPLOYER=""
 for s in $SERVICES; do
+  unset GIT_SSH_COMMAND               # jamais la clé du service précédent
   cle="$CLES/pokeledger-$s"
   [ ! -f "$cle" ] || export GIT_SSH_COMMAND="ssh -i $cle -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
   git clone -q --branch main "$DEPOTS/pokeledger-$s.git" "$TRAVAIL/$s" || refuser "impossible de récupérer pokeledger-$s"
