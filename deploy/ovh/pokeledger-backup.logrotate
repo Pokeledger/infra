@@ -1,0 +1,11 @@
+# À copier dans /etc/logrotate.d/pokeledger-backup (propriétaire root, droits 644).
+/var/log/pokeledger-backup.log {
+    # /var/log est modifiable par le groupe syslog sur Ubuntu : logrotate exige de dire sous quel compte tourner.
+    su root syslog
+    monthly
+    rotate 6
+    compress
+    missingok
+    notifempty
+    create 0640 root root
+}

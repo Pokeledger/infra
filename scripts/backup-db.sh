@@ -19,6 +19,10 @@ BACKUP_KEEP_DAYS="${BACKUP_KEEP_DAYS:-7}"
 case "$BACKUP_KEEP_DAYS" in
   ''|*[!0-9]*) echo "BACKUP_KEEP_DAYS doit être un nombre entier de jours." >&2; exit 2 ;;
 esac
+if [ "$BACKUP_KEEP_DAYS" -lt 1 ]; then
+  echo "BACKUP_KEEP_DAYS doit valoir au moins 1 jour." >&2
+  exit 2
+fi
 
 umask 077
 mkdir -p "$BACKUP_DIR"
