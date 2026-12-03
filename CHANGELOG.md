@@ -3,6 +3,12 @@
 Toutes les modifications notables de PokeLedger Infra sont consignées ici.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet suit le [versionnement sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+- Pipeline Bitbucket « deployer » (bouton) : récupère les versions étiquetées de `main`, sauvegarde la base et déploie sans coupure (`deploy/ovh/livrer.sh`).
+- Déploiement sans coupure de `core-api` et `auth` sur le serveur OVH : deux places, montée par paliers, retour en arrière automatique (`deploy/ovh/deployer.sh`, `docs/11-deploiement-sans-coupure.md`). Pas encore installé sur le serveur.
+
 ## [0.3.3] - 2026-12-03
 
 Correctif urgent : un seul réglage change.

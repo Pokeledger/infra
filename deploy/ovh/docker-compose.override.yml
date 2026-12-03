@@ -1,4 +1,17 @@
 # Serveur OVH : seul Caddy (80/443) est public. Postgres, Redis, Core et Auth restent dans le réseau Docker.
+# core-api et auth ont deux places (bleu et vert) pour déployer sans coupure : voir docs/11-deploiement-sans-coupure.md.
+
+x-sante-auth: &sante-auth
+  test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+  interval: 5s
+  timeout: 3s
+  retries: 12
+  start_period: 10s
+
+x-env-auth: &env-auth
+  # Un seul proxy devant Auth : Caddy. Sans ce réglage, les limites par IP sont communes à tout le monde.
+  AUTH_TRUST_PROXY: "1"
+
 services:
   caddy:
     image: caddy:2
@@ -7,12 +20,19 @@ services:
       - "80:80"
       - "443:443"
       - "443:443/udp"
+      - "127.0.0.1:8001:8001"
+      - "127.0.0.1:8002:8002"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - drapeaux:/drapeaux
       - caddy_data:/data
       - caddy_config:/config
-    depends_on:
-      core-api: { condition: service_healthy }
+    # Toutes les demandes sont notées : on limite la taille des journaux.
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
   postgres:
     ports: !reset []
     restart: unless-stopped
@@ -24,16 +44,35 @@ services:
   core-api:
     ports: !reset []
     restart: unless-stopped
+  core-api-vert:
+    extends: { file: docker-compose.yml, service: core-api }
+    image: pokeledger-core-api:vert
+    profiles: [vert]
+    ports: !reset []
+    restart: unless-stopped
   auth:
     ports: !reset []
     restart: unless-stopped
-    environment:
-      # Un seul proxy devant Auth : Caddy. Sans ce réglage, les limites par IP sont communes à tout le monde.
-      AUTH_TRUST_PROXY: "1"
+    environment: *env-auth
+    healthcheck: *sante-auth
+  auth-vert:
+    extends: { file: docker-compose.yml, service: auth }
+    image: pokeledger-auth:vert
+    profiles: [vert]
+    ports: !reset []
+    restart: unless-stopped
+    environment: *env-auth
+    healthcheck: *sante-auth
   admin:
     restart: unless-stopped
+    # Le portail passe par Caddy : il suit les mêmes paliers et ne dépend d'aucune des deux places.
+    environment:
+      AUTH_BASE_URL: http://caddy:8002
+      CORE_BASE_URL: http://caddy:8001
+    depends_on: !reset []
   catalog-sync:
     restart: unless-stopped
 volumes:
+  drapeaux:
   caddy_data:
   caddy_config:
