@@ -5,9 +5,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Non publié]
 
+## [0.4.0] - 2026-12-03
+
 ### Ajouté
 - Pipeline Bitbucket « deployer » (bouton) : récupère les versions étiquetées de `main`, sauvegarde la base et déploie sans coupure (`deploy/ovh/livrer.sh`).
-- Déploiement sans coupure de `core-api` et `auth` sur le serveur OVH : deux places, montée par paliers, retour en arrière automatique (`deploy/ovh/deployer.sh`, `docs/11-deploiement-sans-coupure.md`). Pas encore installé sur le serveur.
+- Déploiement sans coupure de `core-api` et `auth` sur le serveur OVH : deux places, montée par paliers, retour en arrière automatique (`deploy/ovh/deployer.sh`, `docs/11-deploiement-sans-coupure.md`).
 
 ## [0.3.3] - 2026-12-03
 
