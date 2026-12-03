@@ -8,6 +8,7 @@ DEST="${DEST:-/opt/pokeledger}"
 DEPOTS="${DEPOTS:-git@ssh.bitbucket.org:cstjean}"
 CLES="${CLES:-$HOME/.ssh}"             # une clé de lecture par dépôt : $CLES/pokeledger-<service>
 SUDO="${SUDO-sudo}"
+MODE="${MODE:-manuel}"                  # auto : lancement programmé, qui attend au lieu d'échouer
 DEPLOYEUR="${DEPLOYEUR:-./deployer.sh}"
 SAUVEGARDE="${SAUVEGARDE:-env BACKUP_DIR=/var/backups/pokeledger BACKUP_KEEP_DAYS=7 ./scripts/backup-db.sh}"
 SERVICES="catalog-sync core-api auth"  # dans cet ordre
@@ -22,6 +23,12 @@ scripts/backup-db.sh:scripts/backup-db.sh"
 dire() { echo "> $*"; }
 refuser() { echo "ERREUR : $*" >&2; exit 1; }
 dc() { $SUDO docker compose "$@" </dev/null; }
+noter_echec() { echo "$1" | $SUDO tee -a "$DEST/ECHECS" >/dev/null; }
+# En automatique, une version qui a déjà échoué ne repart pas toute seule : le bouton « deployer » réessaie.
+deja_echoue() {
+  [ "$MODE" = auto ] && grep -qxF "$1" "$DEST/ECHECS" 2>/dev/null || return 1
+  dire "$1 a déjà échoué : je ne réessaie pas seul (bouton « deployer » pour réessayer)"
+}
 
 [ "${BITBUCKET_BRANCH:-main}" = main ] || refuser "le déploiement se lance seulement depuis main"
 if [ -z "${VERSION_INFRA:-}" ]; then
@@ -41,16 +48,31 @@ for s in $SERVICES; do
   [ ! -f "$cle" ] || export GIT_SSH_COMMAND="ssh -i $cle -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
   git clone -q --branch main "$DEPOTS/pokeledger-$s.git" "$TRAVAIL/$s" || refuser "impossible de récupérer pokeledger-$s"
   version=$(git -C "$TRAVAIL/$s" tag --points-at HEAD --list 'v*' | sort -V | tail -1)
-  [ -n "$version" ] || refuser "main de pokeledger-$s n'a pas d'étiquette de version"
+  if [ -z "$version" ]; then
+    [ "$MODE" = auto ] || refuser "main de pokeledger-$s n'a pas d'étiquette de version"
+    dire "main de pokeledger-$s n'a pas encore d'étiquette : j’attends"
+    exit 0
+  fi
   if grep -qx "$s $version" "$DEST/DEPLOYED_VERSIONS"; then
     dire "$s $version est déjà en service"
   else
+    ! deja_echoue "$s $version" || exit 0   # on s'arrête là : les services suivants en dépendent
     dire "$s : $version à mettre en ligne"
     A_DEPLOYER="$A_DEPLOYER $s:$version"
   fi
 done
 
 cd "$DEST"
+
+nouveaux_fichiers=non
+for paire in $FICHIERS; do
+  cmp -s "$INFRA/${paire%%:*}" "${paire#*:}" || nouveaux_fichiers=oui
+done
+if [ -z "$A_DEPLOYER" ] && [ "$nouveaux_fichiers" = non ] && grep -qxF "infra $VERSION_INFRA" DEPLOYED_VERSIONS; then
+  dire "rien de nouveau"
+  exit 0
+fi
+! deja_echoue "infra $VERSION_INFRA" || exit 0
 
 # 2. Sauvegarder la base (le script de sauvegarde de cette version, posé à côté de l'ancien).
 $SUDO mkdir -p scripts caddy services.avant
@@ -76,6 +98,7 @@ remettre() {
     cible=${paire#*:}
     [ ! -f "$AVANT/$cible" ] || $SUDO cp "$AVANT/$cible" "$cible"
   done
+  noter_echec "infra $VERSION_INFRA"
   refuser "$* : les anciens fichiers sont remis, rien n'est déployé"
 }
 dc config -q || remettre "docker-compose invalide (variable manquante dans .env ?)"
@@ -101,6 +124,7 @@ for paire in $A_DEPLOYER; do
   if ! $SUDO "$DEPLOYEUR" "$s" "$version" </dev/null; then
     $SUDO rm -rf "$dossier"
     $SUDO mv "$garde" "$dossier"
+    noter_echec "$s $version"
     refuser "$s $version n'est pas en service, l'ancienne continue ; la suite est annulée"
   fi
 done

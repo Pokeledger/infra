@@ -105,3 +105,35 @@ test('refuse de tourner hors de main', () => {
   assert.notEqual(r.status, 0);
   assert.equal(m.appels(), '');
 });
+
+test('rien de nouveau : ni sauvegarde ni redémarrage', () => {
+  const m = monter();
+  m.lancer();
+  const avant = m.appels();
+  const r = m.lancer({ MODE: 'auto' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /rien de nouveau/);
+  assert.doesNotMatch(r.stdout, /sauvegarde-faite/);
+  assert.equal(m.appels(), avant);
+});
+
+test('automatique : main sans étiquette, on attend sans rien toucher ni échouer', () => {
+  const m = monter({ etiquette: false });
+  const r = m.lancer({ MODE: 'auto' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /j’attends/);
+  assert.equal(m.appels(), '');
+});
+
+test('automatique : une version qui a échoué n’est pas retentée toute seule', () => {
+  const m = monter({ echecDe: 'core-api' });
+  m.lancer({ MODE: 'auto' });
+  const essais = () => m.appels().split('deployer core-api').length - 1;
+  assert.equal(essais(), 1);
+  const r = m.lancer({ MODE: 'auto' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /a déjà échoué/);
+  assert.equal(essais(), 1);
+  m.lancer(); // le bouton, lui, réessaie
+  assert.equal(essais(), 2);
+});
