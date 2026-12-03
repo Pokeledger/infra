@@ -27,6 +27,9 @@ services:
   auth:
     ports: !reset []
     restart: unless-stopped
+    environment:
+      # Un seul proxy devant Auth : Caddy. Sans ce réglage, les limites par IP sont communes à tout le monde.
+      AUTH_TRUST_PROXY: "1"
   admin:
     restart: unless-stopped
   catalog-sync:
